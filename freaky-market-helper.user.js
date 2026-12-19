@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.6.11
+// @version      1.6.12
 // @description  Fill your Torn Item Market and Bazaar listings in one click. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -68,7 +68,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.6.11";
+    const SCRIPT_VERSION = "1.6.12";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -338,6 +338,14 @@ input.tmf-npc{outline:2px solid #fbbf24!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.6.12",
+            date: "2026-12-19",
+            changes: [
+                'Update all no longer gives up when the Torn API limit is hit. It waits for the limit to refresh (the button shows a countdown) and carries on with the same item, for as long as it takes. Press Stop to pause.',
+                'Update all remembers which items it has finished (item ids only, for 30 minutes). If you stop it, reload the page or it is interrupted, pressing Update all again continues where it left off instead of starting over.'
+            ]
+        },
         {
             version: "1.6.11",
             date: "2026-11-06",
@@ -3595,12 +3603,63 @@ input.tmf-npc{outline:2px solid #fbbf24!important;outline-offset:-2px}
     let manageUpdating = false;
     let manageStopRequested = false;
 
+    // Update all remembers which items it has already finished (ids only, kept 30 minutes), so a
+    // run that is stopped, interrupted or reloaded carries on where it left off instead of
+    // starting over. A run that gets all the way through forgets it again.
+    const UPDATE_PROGRESS_KEY = "freaky-market-helper-update-progress";
+    const UPDATE_PROGRESS_TTL_MS = 30 * 60 * 1000;
+    // Waits before retrying after the API limit is hit: 10s, 20s, 40s, then a minute each time
+    // (the limit refreshes every minute), for as long as it takes.
+    const RATE_LIMIT_BACKOFF_S = [10, 20, 40, 60];
+    const MAX_CONSECUTIVE_LIMIT_WAITS = 40;
+
+    function loadUpdateProgress(){
+        try {
+            let saved = JSON.parse(localStorage.getItem(UPDATE_PROGRESS_KEY) ?? "null");
+            if (saved != null && Array.isArray(saved.done) && Date.now() - Number(saved.t) < UPDATE_PROGRESS_TTL_MS){
+                return new Set(saved.done);
+            }
+        } catch (error) {
+            // Unreadable or blocked storage: start from the top.
+        }
+        return new Set();
+    }
+
+    function saveUpdateProgress(done){
+        try {
+            localStorage.setItem(UPDATE_PROGRESS_KEY, JSON.stringify({ t: Date.now(), done: Array.from(done) }));
+        } catch (error) {
+            // Not fatal: the run just can't be resumed after a reload.
+        }
+    }
+
+    function clearUpdateProgress(){
+        try {
+            localStorage.removeItem(UPDATE_PROGRESS_KEY);
+        } catch (error) {
+            // Nothing to clear.
+        }
+    }
+
+    // Sleeps out an API limit with a countdown on the button. Returns early if Stop is pressed.
+    async function waitOutRateLimit(attempt){
+        let base = RATE_LIMIT_BACKOFF_S[Math.min(attempt, RATE_LIMIT_BACKOFF_S.length) - 1];
+        let seconds = Math.round(base + Math.random() * 4);
+        for (let left = seconds; left > 0 && !manageStopRequested; left--){
+            setUpdateAllLabel('Stop (' + left + 's)');
+            await sleep(1000);
+        }
+        setUpdateAllLabel('Stop');
+    }
+
     // Update every listing on the Manage page, one after another, leaving $1 listings and
-    // excluded items alone. Pressing the button again while it runs stops it.
+    // excluded items alone. Pressing the button again while it runs stops it (the progress is
+    // kept, so pressing it once more continues). When the API limit is hit it waits for the limit
+    // to refresh and carries on with the same item, for as long as it takes.
     async function updateAllManage(){
         if (manageUpdating){
             manageStopRequested = true;
-            showToast('Stopping after this item...');
+            showToast('Stopping after this item... Press Update all again to continue later.');
             return;
         }
         checkApiKey();
@@ -3611,16 +3670,32 @@ input.tmf-npc{outline:2px solid #fbbf24!important;outline-offset:-2px}
         manageUpdating = true;
         manageStopRequested = false;
         setUpdateAllLabel('Stop');
-        let counts = { ok: 0, dollar: 0, excluded: 0, skipped: 0, failed: 0 };
+        let done = loadUpdateProgress();
+        let counts = { ok: 0, dollar: 0, excluded: 0, skipped: 0, failed: 0, resumed: 0 };
+        let finished = false;
+        let total = 0;
+        let position = 0;
         try {
             let root = manageRoot();
             let headers = manageImages(root).map(function(img){ return manageHeader(img, root); });
+            total = headers.length;
+            let alreadyDone = headers.filter(function(h){ return done.has(manageItemId(h)); }).length;
+            if (alreadyDone > 0){
+                showToast('Continuing: ' + alreadyDone + ' of ' + total + ' items were already updated, skipping those.');
+            }
+            let limitWaits = 0;
+            let completed = true;
             for (let i = 0; i < headers.length && !manageStopRequested; i++){
+                position = i + 1;
                 let header = headers[i];
                 if (!header.isConnected){
                     continue;
                 }
                 let id = manageItemId(header);
+                if (done.has(id)){
+                    counts.resumed++;
+                    continue;
+                }
                 if (excluded.has(id)){
                     counts.excluded++;
                     continue;
@@ -3633,34 +3708,50 @@ input.tmf-npc{outline:2px solid #fbbf24!important;outline-offset:-2px}
                     status = 'error';
                 }
                 if (status === 'rate-limited'){
-                    await sleep(randomBetween(RATE_LIMIT_PAUSE_MIN_MS, RATE_LIMIT_PAUSE_MAX_MS));
-                    i--;
-                    counts.retries = (counts.retries ?? 0) + 1;
-                    if (counts.retries > MAX_RATE_LIMIT_RETRIES * 4){
+                    limitWaits++;
+                    if (limitWaits > MAX_CONSECUTIVE_LIMIT_WAITS){
+                        completed = false;
+                        showToast('Still rate limited after a long wait. Progress is saved: press Update all to continue.');
                         break;
                     }
+                    if (limitWaits === 1 || limitWaits % 3 === 0){
+                        showToast('API limit reached. Waiting for it to refresh, then carrying on at item ' + position + ' of ' + total + '. Press Stop to pause.');
+                    }
+                    await waitOutRateLimit(limitWaits);
+                    i--;
                     continue;
                 }
+                limitWaits = 0;
                 if (status === 'invalid-key'){
+                    completed = false;
                     showToast('Your API key was rejected. Check it in the settings.');
                     break;
                 }
-                if (status === 'ok'){ counts.ok++; }
-                else if (status === 'dollar'){ counts.dollar++; }
+                if (status === 'ok'){ counts.ok++; done.add(id); saveUpdateProgress(done); }
+                else if (status === 'dollar'){ counts.dollar++; done.add(id); saveUpdateProgress(done); }
                 else if (status === 'skipped'){ counts.skipped++; }
                 else { counts.failed++; }
                 await sleep(randomBetween(FILL_COOLDOWN_MIN_MS, FILL_COOLDOWN_MAX_MS));
             }
+            finished = completed && !manageStopRequested;
         } finally {
             manageUpdating = false;
             setUpdateAllLabel('Update all');
         }
+        if (finished){
+            clearUpdateProgress();
+        }
         let parts = ['Updated ' + counts.ok];
+        if (counts.resumed > 0){ parts.push(counts.resumed + ' done earlier'); }
         if (counts.dollar > 0){ parts.push(counts.dollar + ' left at $1'); }
         if (counts.excluded > 0){ parts.push(counts.excluded + ' excluded'); }
         if (counts.skipped > 0){ parts.push(counts.skipped + ' not opened'); }
-        if (counts.failed > 0){ parts.push(counts.failed + ' failed'); }
-        showToast(parts.join(', ') + '. Press Save changes to keep them.');
+        if (counts.failed > 0){ parts.push(counts.failed + ' failed (press Update all again to retry them)'); }
+        if (finished){
+            showToast(parts.join(', ') + '. Press Save changes to keep them.');
+        } else {
+            showToast('Paused at item ' + position + ' of ' + total + '. ' + parts.join(', ') + '. Press Update all to continue.');
+        }
     }
 
     function setUpdateAllLabel(text){
