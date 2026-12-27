@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.3
+// @version      1.7.4
 // @description  Fill your Torn Item Market and Bazaar listings. Every action is yours: one press, one item. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -73,7 +73,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.7.3";
+    const SCRIPT_VERSION = "1.7.4";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -352,10 +352,6 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-row-busy{outline:2px solid var(--tmf-accent);outline-offset:-2px;background:rgba(76,195,138,.1)!important;transition:background-color .2s var(--tmf-ease)}
 .tmf-row-wait{outline:2px solid var(--tmf-warn);outline-offset:-2px;background:rgba(224,166,62,.1)!important}
 .tmf-row-done,.tmf-row-skip,.tmf-row-fail{position:relative}
-.tmf-row-done::before,.tmf-row-skip::before,.tmf-row-fail::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;z-index:5;pointer-events:none}
-.tmf-row-done::before{background:var(--tmf-accent)}
-.tmf-row-skip::before{background:var(--tmf-mute)}
-.tmf-row-fail::before{background:var(--tmf-bad)}
 .tmf-update-all{background-image:linear-gradient(90deg,rgba(76,195,138,.22) var(--tmf-pct,0%),transparent var(--tmf-pct,0%))!important}
 
 /* Session receipt: a till slip on paper, the one bright object in the interface */
@@ -394,6 +390,13 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.7.4",
+            date: "2026-12-26",
+            changes: [
+                'Fixed the Manage page: finished rows were turning into solid green blocks that hid the items. The coloured marker is now a thin strip at the left edge of each row.'
+            ]
+        },
         {
             version: "1.7.3",
             date: "2026-12-26",
@@ -3824,8 +3827,22 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             return;
         }
         el.classList.remove('tmf-row-busy', 'tmf-row-wait', 'tmf-row-done', 'tmf-row-skip', 'tmf-row-fail');
+        el.querySelectorAll(':scope > .tmf-rowbar').forEach(function(bar){ bar.remove(); });
         if (state != null){
             el.classList.add('tmf-row-' + state);
+        }
+        let colours = { done: '#4cc38a', skip: '#85858b', fail: '#e5484d' };
+        if (colours[state] != null){
+            // A real 4px strip with its styles set inline: Torn's own CSS cannot stretch it into a
+            // block that covers the row.
+            let bar = document.createElement('span');
+            bar.className = 'tmf-rowbar';
+            [['position', 'absolute'], ['display', 'block'], ['left', '0'], ['top', '0'], ['bottom', '0'],
+             ['width', '4px'], ['min-width', '4px'], ['max-width', '4px'], ['height', 'auto'],
+             ['margin', '0'], ['padding', '0'], ['border', '0'], ['float', 'none'], ['flex', '0 0 4px'],
+             ['z-index', '5'], ['pointer-events', 'none'], ['background', colours[state]]
+            ].forEach(function(pair){ bar.style.setProperty(pair[0], pair[1], 'important'); });
+            el.appendChild(bar);
         }
     }
 
@@ -3833,6 +3850,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         document.querySelectorAll('.tmf-row-busy, .tmf-row-wait, .tmf-row-done, .tmf-row-skip, .tmf-row-fail').forEach(function(el){
             markRow(el, null);
         });
+        document.querySelectorAll('.tmf-rowbar').forEach(function(bar){ bar.remove(); });
     }
 
     // Brings the working row on screen if it is out of view, so you can follow along.
