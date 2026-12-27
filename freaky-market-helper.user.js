@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.1
+// @version      1.7.3
 // @description  Fill your Torn Item Market and Bazaar listings. Every action is yours: one press, one item. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -73,7 +73,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.7.1";
+    const SCRIPT_VERSION = "1.7.3";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -172,7 +172,8 @@
         select: '<path d="M4 7l2 2 3.5-3.5M4 17l2 2 3.5-3.5"/><path d="M13 7.5h7M13 17.5h7"/>',
         refresh: '<path d="M20 11a8 8 0 0 0-14.3-4M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4M20 20v-4h-4"/>',
         dollar: '<circle cx="12" cy="12" r="8.5"/><path d="M14.6 9.4c-.4-.9-1.3-1.4-2.6-1.4-1.5 0-2.6.8-2.6 2s1 1.6 2.6 2 2.6.8 2.6 2-1.1 2-2.6 2c-1.3 0-2.2-.5-2.6-1.4M12 6.5V8M12 16v1.5"/>',
-        x: '<path d="M6 6l12 12M18 6L6 18"/>'
+        x: '<path d="M6 6l12 12M18 6L6 18"/>',
+        check: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>'
     };
     function svgIcon(name){
         return '<svg class="tmf-icon' + (name === 'grip' ? ' tmf-icon--dots' : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICON_PATHS[name] + '</svg>';
@@ -393,6 +394,22 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.7.3",
+            date: "2026-12-26",
+            changes: [
+                'New Check rows button on the Add pages. It looks through every row for an amount with no price, which is what Torn calls a missing price, and marks those rows in red.',
+                'Torn\'s own Select All / Clear all links wipe the amounts without telling the script. The buttons now notice that and go back to Fill, so a row never says Clear while Torn has nothing selected.'
+            ]
+        },
+        {
+            version: "1.7.2",
+            date: "2026-12-26",
+            changes: [
+                'Fixed the panel jumping while you tap Next. The Stop row now has its own fixed spot at the bottom, so every button stays exactly where it is during a run.',
+                'Pressing another bulk button while a run is going no longer starts a second run. It tells you to press Next or Stop instead.'
+            ]
+        },
         {
             version: "1.7.1",
             date: "2026-12-26",
@@ -2999,6 +3016,15 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                     selectAllVisible();
                 }
             });
+            const checkRowsBtn = document.createElement('span');
+            checkRowsBtn.className = 'tmf-fillall-report tmf-check-rows';
+            checkRowsBtn.title = 'Look through the rows for an amount with no price, which is what Torn calls a missing price';
+            checkRowsBtn.innerHTML = svgIcon('check') + '<span class="tmf-report-label">Check rows</span>';
+            checkRowsBtn.style.display = 'none';
+            checkRowsBtn.addEventListener('click', function(event){
+                event.stopPropagation();
+                checkRows();
+            });
             const updateAll = document.createElement('span');
             updateAll.className = 'tmf-fillall-report tmf-update-all';
             updateAll.title = 'Re-price the listings on this page one per press with your Bazaar setting. Listings at $1 are left alone.';
@@ -3016,12 +3042,11 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             stopRow.className = 'tmf-fillall-report tmf-step-stop';
             stopRow.title = 'Stop the current run';
             stopRow.innerHTML = svgIcon('x') + '<span class="tmf-report-label">Stop</span>';
-            stopRow.style.display = 'none';
+            stopRow.style.visibility = 'hidden';
             stopRow.addEventListener('click', function(event){
                 event.stopPropagation();
                 stopEverything();
             });
-            body.append(stopRow);
             if (isBazaarPage){
                 const dollar = document.createElement('span');
                 dollar.className = 'tmf-fillall-dollar';
@@ -3039,9 +3064,9 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                     dollar.classList.toggle('tmf-fillall-dollar--on', dollarBazaar);
                     showToast(dollarBazaar ? 'Dollar bazaar ON: fills list at $1.' : 'Dollar bazaar off: normal pricing.');
                 });
-                body.append(btn, selectAll, updateAll, report, cog, dollar);
+                body.append(btn, selectAll, checkRowsBtn, updateAll, report, cog, dollar, stopRow);
             } else {
-                body.append(btn, selectAll, report, cog);
+                body.append(btn, selectAll, checkRowsBtn, report, cog, stopRow);
             }
             body.append(buildQuickChanges());
             const title = document.createElement('span');
@@ -3156,6 +3181,10 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     }
 
     function startAutoFill(){
+        if (selectAllRunning || manageUpdating){
+            showToast('Another run is going. Press Next to carry on, or Stop.');
+            return;
+        }
         if (favourites.size === 0){
             showToast('No favourites set yet — tap the star next to an item first, then use Fill favourites.');
             return;
@@ -3347,7 +3376,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 
     function syncStopRow(){
         document.querySelectorAll('.tmf-step-stop').forEach(function(el){
-            el.style.display = anyRunActive() ? '' : 'none';
+            // Always takes up its space, so the buttons never move while you tap Next.
+            el.style.visibility = anyRunActive() ? 'visible' : 'hidden';
         });
     }
 
@@ -3880,6 +3910,87 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     let selectAllStop = false;
     let selectAllProgress = '';
 
+    // ---- Keeping the buttons honest, and checking rows ---------------------------------------
+    // What the row's boxes hold right now: the amount (if it has an amount box) and the price.
+    function rowSnapshot(row){
+        let button = row.querySelector('.fmh-button');
+        if (button == null){
+            return null;
+        }
+        let info = findInfoRow(button);
+        let amountInputs = info != null ? rowAmountInputs(info).filter(function(x){ return x.type !== 'hidden'; }) : [];
+        let priceGroup = button.closest('.input-money-group');
+        let priceHost = priceGroup ?? findRowWrapper(button) ?? button.parentNode;
+        let priceInputs = Array.from(priceHost.querySelectorAll('input.input-money')).filter(function(x){ return x.type !== 'hidden'; });
+        let digits = function(x){ return parseInt(String(x.value).replace(/[^0-9]/g, ''), 10); };
+        let amount = amountInputs.length > 0 ? digits(amountInputs[0]) : null;
+        let price = priceInputs.length > 0 ? digits(priceInputs[0]) : null;
+        let box = null;
+        if (info != null && amountInputs.length === 0){
+            box = info.querySelector('[class^=checkboxWrapper___] > [class^=checkboxContainer___] [type=checkbox]');
+        }
+        return {
+            button: button,
+            hasAmountBox: amountInputs.length > 0,
+            hasAmount: amountInputs.length > 0 && amount > 0,
+            ticked: box != null && box.checked,
+            hasPrice: price != null && price > 0
+        };
+    }
+
+    // Torn has its own Select All / Clear all links and clears an amount without telling us. When a
+    // row says "Clear" but its amount box is empty, Torn no longer has that row selected, so the
+    // button goes back to "Fill" and the two stay in step.
+    function reconcileRows(){
+        if (isBazaarPage && getCurrentPage() === pages.ViewItems){
+            return;
+        }
+        document.querySelectorAll('.fmh-processed[data-tmf-item-id]').forEach(function(row){
+            let snap = rowSnapshot(row);
+            if (snap == null || !snap.hasAmountBox){
+                return;
+            }
+            let flagged = snap.button.getAttribute('data-action-flag');
+            if (flagged === 'clear' && !snap.hasAmount){
+                setActionFlag(snap.button, 'fill');
+            }
+        });
+    }
+
+    let reconcileTimer = null;
+    document.addEventListener('click', function(event){
+        // Only real presses on Torn's own page, never our controls.
+        if (!event.isTrusted || (event.target.closest && event.target.closest('[class^=tmf-], [class*=" tmf-"], .fmh-button, .fmh-btn')) ){
+            return;
+        }
+        clearTimeout(reconcileTimer);
+        reconcileTimer = setTimeout(reconcileRows, 400);
+    }, true);
+
+    // "Check rows": a read-only look at every row showing, to find the one that makes Torn say
+    // "Missing price" - an amount (or a ticked box) with no price next to it.
+    function checkRows(){
+        clearRowMarks();
+        let rows = Array.from(document.querySelectorAll('.fmh-processed[data-tmf-item-id]')).filter(isRowShown);
+        let problems = [];
+        rows.forEach(function(row){
+            let snap = rowSnapshot(row);
+            if (snap == null){
+                return;
+            }
+            if ((snap.hasAmount || snap.ticked) && !snap.hasPrice){
+                problems.push(row);
+            }
+        });
+        problems.forEach(function(row){ markRow(row, 'fail'); });
+        if (problems.length === 0){
+            showToast('Checked ' + rows.length + ' rows: every row with an amount has a price.');
+            return;
+        }
+        followRow(problems[0]);
+        showToast(problems.length + (problems.length === 1 ? ' row has' : ' rows have') + ' an amount but no price (marked in red). Fill them or clear their amount.');
+    }
+
     function selectAllRows(){
         return Array.from(document.querySelectorAll('.fmh-processed[data-tmf-item-id]')).filter(function(row){
             let id = parseInt(row.dataset.tmfItemId, 10);
@@ -4017,6 +4128,10 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // to refresh and carries on with the same item, for as long as it takes.
     async function updateAllManage(){
         if (manageUpdating){
+            return;
+        }
+        if (autoFillActive || selectAllRunning){
+            showToast('Another run is going. Press Next to carry on, or Stop.');
             return;
         }
         checkApiKey();
@@ -4200,7 +4315,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             document.querySelectorAll(selector).forEach(function(el){ el.style.display = show ? '' : 'none'; });
         };
         setShown('.tmf-update-all', manage);
-        setShown('.tmf-fillall-report:not(.tmf-update-all):not(.tmf-step-stop)', page === pages.AddItems);
+        setShown('.tmf-fillall-report:not(.tmf-update-all):not(.tmf-step-stop)', page === pages.AddItems);   // includes Check rows
         setShown('.tmf-fillall-dollar', page === pages.AddItems);
         updateAutoFillUI();
         refreshSelectAllLabel();
