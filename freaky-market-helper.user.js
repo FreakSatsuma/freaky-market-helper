@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.5
+// @version      1.7.6
 // @description  Fill your Torn Item Market and Bazaar listings. Every action is yours: one press, one item. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -73,7 +73,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.7.5";
+    const SCRIPT_VERSION = "1.7.6";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -242,12 +242,20 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-fillall-head{display:flex;align-items:center;gap:8px;height:40px;padding:0 8px 0 12px;cursor:pointer;color:var(--tmf-text);font:500 13px/16px var(--tmf-sans);user-select:none;-webkit-user-select:none}
 .tmf-fillall-title{flex:1 1 auto;white-space:nowrap}
 .tmf-fillall-chev{flex:0 0 auto;display:flex;color:var(--tmf-mute);transition:transform .2s var(--tmf-ease)}
-.tmf-fillall-bar--min .tmf-fillall-chev{transform:rotate(-90deg)}
 .tmf-fillall-grip{cursor:grab;display:flex;color:var(--tmf-mute);user-select:none;-webkit-user-select:none}
 .tmf-fillall-bar--dragging{cursor:grabbing;opacity:.92}
 .tmf-fillall-bar--dragging .tmf-fillall-grip{cursor:grabbing}
-.tmf-fillall-bar--min{width:auto}
-.tmf-fillall-bar--min .tmf-fillall-body{display:none}
+.tmf-fillall-bubble{display:none}
+/* Collapsed: a round FMH button; against a side of the screen it becomes a half circle */
+.tmf-fillall-bar--min{width:52px;height:52px;border-radius:26px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.tmf-fillall-bar--min .tmf-fillall-body,.tmf-fillall-bar--min .tmf-fillall-head>:not(.tmf-fillall-bubble){display:none!important}
+.tmf-fillall-bar--min .tmf-fillall-head{height:100%;padding:0;gap:0;justify-content:center}
+.tmf-fillall-bar--min .tmf-fillall-bubble{display:block;font:600 12px/16px var(--tmf-sans);color:var(--tmf-accent)}
+.tmf-fillall-bar--dock-left,.tmf-fillall-bar--dock-right{width:30px;height:56px}
+.tmf-fillall-bar--dock-left{border-left:0;border-radius:0 28px 28px 0}
+.tmf-fillall-bar--dock-right{border-right:0;border-radius:28px 0 0 28px}
+.tmf-fillall-bar--dock-left .tmf-fillall-bubble,.tmf-fillall-bar--dock-right .tmf-fillall-bubble{font-size:10px}
+.tmf-fillall-bar--run{border-color:var(--tmf-accent)}
 .tmf-fillall-body{display:flex;flex-direction:column;gap:4px;padding:8px;border-top:1px solid var(--tmf-line)}
 .tmf-fillall-btn.torn-btn{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;height:36px;line-height:36px;margin-bottom:4px;text-align:center;border-radius:8px;font:500 13px/36px var(--tmf-sans);color:var(--tmf-deep);background:var(--tmf-text);transition:background-color .15s var(--tmf-ease),transform .15s var(--tmf-ease)}
 .tmf-fillall-btn.torn-btn:hover{background:#fff}
@@ -290,7 +298,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-fillall-bar--active{border-color:rgba(76,195,138,.5)}
 .tmf-viewport-border{display:none;position:fixed;inset:0;border:2px solid rgba(76,195,138,.6);pointer-events:none;z-index:999998}
 .tmf-viewport-border--active{display:block}
-.tmf-toast{position:fixed;bottom:160px;right:16px;max-width:304px;background:var(--tmf-bg2);color:var(--tmf-text);padding:12px 16px;border-radius:8px;border:1px solid var(--tmf-line);font:13px/20px var(--tmf-sans);box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:1000000;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .2s var(--tmf-ease),visibility .2s,transform .2s var(--tmf-ease)}
+.tmf-toast{position:fixed;pointer-events:none;bottom:160px;right:16px;max-width:304px;background:var(--tmf-bg2);color:var(--tmf-text);padding:12px 16px;border-radius:8px;border:1px solid var(--tmf-line);font:13px/20px var(--tmf-sans);box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:1000000;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .2s var(--tmf-ease),visibility .2s,transform .2s var(--tmf-ease)}
 .tmf-toast--visible{opacity:1;visibility:visible;transform:none}
 `);
 
@@ -401,6 +409,16 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.7.6",
+            date: "2026-12-27",
+            changes: [
+                'Clear all has its own button under Select all. Select all never turns into Clear all any more: once everything showing is filled, pressing it again changes nothing.',
+                'The panel now collapses into a small FMH button instead of a wide title bar. Tap it to open the panel, tap the panel\'s title to close it.',
+                'Drag the FMH button near the left or right side and it attaches there as a half circle. Drop it anywhere else and it floats as a full circle.',
+                'Dragging the open panel near an edge no longer closes it. Push it past the side of the screen to collapse it.'
+            ]
+        },
         {
             version: "1.7.5",
             date: "2026-12-27",
@@ -751,9 +769,9 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     let chatZRetries = 0;
     const CHAT_Z_MAX_RETRIES = 20;
 
-    // Draggable / minimisable Fill All bar. Position + minimised state persist across visits.
+    // Draggable panel that collapses into a small FMH button. Position + minimised state persist across visits.
     const fillAllStateKey = "freaky-market-helper-fillall-pos";
-    const FILLALL_EDGE_SNAP_PX = 40;       // drop within this of an edge → clamp + minimise
+    const FILLALL_EDGE_SNAP_PX = 40;       // drop the FMH button within this of a side → half circle
     const FILLALL_DRAG_THRESHOLD_PX = 6;   // movement before a press counts as a drag
     const FILLALL_VIEWPORT_MARGIN_PX = 4;  // keep this gap from the edge when not snapped
     let fillAllState = loadFillAllState();
@@ -2512,89 +2530,89 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         };
     }
 
-    // Nearest viewport edge if the bar is within the snap threshold of it (or past it), else null.
-    function nearestSnapEdge(bar){
-        let r = bar.getBoundingClientRect();
-        let distLeft = r.left;
-        let distRight = window.innerWidth - r.right;
-        let distTop = r.top;
-        let distBottom = window.innerHeight - r.bottom;
-        let min = Math.min(distLeft, distRight, distTop, distBottom);
-        if (min > FILLALL_EDGE_SNAP_PX) {
-            return null;
+    // Shows the collapsed FMH button at a remembered spot: { edge: 'left' | 'right' | null, left, top }.
+    // With an edge it is a half circle fixed to that side; without one it floats as a full circle.
+    function showBubble(bar, spot){
+        bar.classList.add('tmf-fillall-bar--min');
+        bar.classList.toggle('tmf-fillall-bar--dock-left', spot.edge === 'left');
+        bar.classList.toggle('tmf-fillall-bar--dock-right', spot.edge === 'right');
+        let clamped = clampBarLeftTop(bar, spot.left, spot.top);
+        setBarLeftTop(bar, spot.edge === 'left' ? 0 : clamped.left, clamped.top);
+        if (spot.edge === 'right') {
+            bar.style.left = 'auto';
+            bar.style.right = '0';
         }
-        if (min === distLeft) { return 'left'; }
-        if (min === distRight) { return 'right'; }
-        if (min === distTop) { return 'top'; }
-        return 'bottom';
     }
 
-    // Push the bar flush against the given edge, keeping its cross-axis position on-screen.
-    function snapBarToEdge(bar, edge){
-        let maxLeft = Math.max(0, window.innerWidth - bar.offsetWidth);
-        let maxTop = Math.max(0, window.innerHeight - bar.offsetHeight);
-        let r = bar.getBoundingClientRect();
-        let left = Math.min(Math.max(0, r.left), maxLeft);
-        let top = Math.min(Math.max(0, r.top), maxTop);
-        switch (edge) {
-            case 'left': left = 0; break;
-            case 'right': left = maxLeft; break;
-            case 'top': top = 0; break;
-            case 'bottom': top = maxTop; break;
-        }
-        setBarLeftTop(bar, left, top);
+    function showPanel(bar, left, top){
+        bar.classList.remove('tmf-fillall-bar--min', 'tmf-fillall-bar--dock-left', 'tmf-fillall-bar--dock-right');
+        let clamped = clampBarLeftTop(bar, left, top);
+        setBarLeftTop(bar, clamped.left, clamped.top);
+        return clamped;
     }
 
-    // Re-apply the persisted position/minimised state. Safe to call again on resize.
+    // The side of the screen a box is closer to.
+    function nearerSide(rect){
+        return rect.left + rect.width / 2 < window.innerWidth / 2 ? 'left' : 'right';
+    }
+
+    // Re-apply the persisted position/collapsed state. Safe to call again on resize.
     function applyFillAllState(bar){
         if (fillAllState == null) {
             return; // never moved — keep the default CSS anchor (bottom-right)
         }
-        bar.classList.toggle('tmf-fillall-bar--min', !!fillAllState.minimised);
-        if (fillAllState.minimised && fillAllState.edge) {
-            setBarLeftTop(bar, fillAllState.left, fillAllState.top);
-            snapBarToEdge(bar, fillAllState.edge);
-        } else {
-            let clamped = clampBarLeftTop(bar, fillAllState.left, fillAllState.top);
-            setBarLeftTop(bar, clamped.left, clamped.top);
+        if (!fillAllState.minimised) {
+            showPanel(bar, fillAllState.left, fillAllState.top);
+            return;
         }
+        if (fillAllState.bubble == null) {
+            // Saved by a version whose collapsed panel was a full title bar: move it to the nearer side.
+            let edge = fillAllState.edge === 'left' || fillAllState.edge === 'right'
+                ? fillAllState.edge
+                : nearerSide({ left: fillAllState.left, width: 194 });
+            fillAllState.bubble = { edge: edge, left: fillAllState.left, top: fillAllState.top };
+            saveFillAllState();
+        }
+        showBubble(bar, fillAllState.bubble);
     }
 
-    // Restore a minimised bar to its full size near where its handle sits.
+    // Open the panel next to where the FMH button sits, and remember that spot for closing it again.
     function expandFillAllBar(bar){
-        bar.classList.remove('tmf-fillall-bar--min');
         let r = bar.getBoundingClientRect();
-        let clamped = clampBarLeftTop(bar, r.left, r.top);
-        setBarLeftTop(bar, clamped.left, clamped.top);
-        fillAllState = { left: clamped.left, top: clamped.top, minimised: false, edge: null };
+        let bubble = fillAllState != null ? fillAllState.bubble : null;
+        let at = showPanel(bar, r.left, r.top);
+        fillAllState = { left: at.left, top: at.top, minimised: false, bubble: bubble };
         saveFillAllState();
     }
 
-    // Fold the panel down to its header, keeping it where it is.
+    // Collapse into the FMH button: back where it was last, or on the nearer side the first time.
     function collapseFillAllBar(bar){
-        bar.classList.add('tmf-fillall-bar--min');
         let r = bar.getBoundingClientRect();
-        let clamped = clampBarLeftTop(bar, r.left, r.top);
-        setBarLeftTop(bar, clamped.left, clamped.top);
-        fillAllState = { left: clamped.left, top: clamped.top, minimised: true, edge: null };
+        let bubble = (fillAllState != null ? fillAllState.bubble : null) ?? { edge: nearerSide(r), left: r.left, top: r.top };
+        fillAllState = { left: r.left, top: r.top, minimised: true, bubble: bubble };
+        showBubble(bar, bubble);
         saveFillAllState();
     }
 
-    // End of a drag gesture: snap + minimise when dropped near an edge, otherwise stay expanded.
+    // End of a drag. The FMH button attaches to a side when dropped near it and floats elsewhere.
+    // The open panel stays open, unless it was pushed past a side of the screen.
     function finishFillAllDrag(bar){
         bar.classList.remove('tmf-fillall-bar--dragging');
-        let edge = nearestSnapEdge(bar);
-        if (edge) {
-            bar.classList.add('tmf-fillall-bar--min'); // changes size before we measure/snap
-            snapBarToEdge(bar, edge);
-            let r = bar.getBoundingClientRect();
-            fillAllState = { left: r.left, top: r.top, minimised: true, edge: edge };
+        let r = bar.getBoundingClientRect();
+        let fromRight = window.innerWidth - r.right;
+        if (bar.classList.contains('tmf-fillall-bar--min')) {
+            let edge = Math.min(r.left, fromRight) <= FILLALL_EDGE_SNAP_PX ? nearerSide(r) : null;
+            let bubble = { edge: edge, left: r.left, top: r.top };
+            showBubble(bar, bubble);
+            fillAllState = { left: r.left, top: r.top, minimised: true, bubble: bubble };
+        } else if (Math.min(r.left, fromRight) < -FILLALL_EDGE_SNAP_PX) {
+            let bubble = { edge: r.left < 0 ? 'left' : 'right', left: r.left, top: r.top };
+            showBubble(bar, bubble);
+            fillAllState = { left: r.left, top: r.top, minimised: true, bubble: bubble };
         } else {
-            bar.classList.remove('tmf-fillall-bar--min');
-            let r = bar.getBoundingClientRect();
-            let clamped = clampBarLeftTop(bar, r.left, r.top);
-            setBarLeftTop(bar, clamped.left, clamped.top);
-            fillAllState = { left: clamped.left, top: clamped.top, minimised: false, edge: null };
+            let at = showPanel(bar, r.left, r.top);
+            // Moved by hand: the next collapse goes to the side nearest the new place.
+            fillAllState = { left: at.left, top: at.top, minimised: false, bubble: null };
         }
         saveFillAllState();
     }
@@ -2631,12 +2649,19 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 }
                 dragging = true;
                 bar.classList.add('tmf-fillall-bar--dragging');
+                if (bar.classList.contains('tmf-fillall-bar--min')) {
+                    // Pulled off the side: a full circle again, centred under the finger.
+                    bar.classList.remove('tmf-fillall-bar--dock-left', 'tmf-fillall-bar--dock-right');
+                    baseLeft = startX - bar.offsetWidth / 2;
+                    baseTop = startY - bar.offsetHeight / 2;
+                }
             }
             setBarLeftTop(bar, baseLeft + dx, baseTop + dy);
         }
+        // Returns true when the press opened or closed the panel.
         function end(){
             if (!candidate) {
-                return;
+                return false;
             }
             candidate = false;
             if (dragging) {
@@ -2649,9 +2674,12 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 setTimeout(function(){ suppressClick = false; }, 50);
             } else if (bar.classList.contains('tmf-fillall-bar--min')) {
                 expandFillAllBar(bar);
+                return true;
             } else if (startTarget != null && startTarget.closest && startTarget.closest('.tmf-fillall-head')) {
                 collapseFillAllBar(bar);
+                return true;
             }
+            return false;
         }
 
         // A phone follows every tap with emulated mouse events. Without this the tap toggled the
@@ -2677,8 +2705,15 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 e.preventDefault(); // stop the page scrolling while dragging
             }
         }, { passive: false });
-        document.addEventListener('touchend', function(e){ lastTouchAt = Date.now(); end(e); });
-        document.addEventListener('touchcancel', function(e){ lastTouchAt = Date.now(); end(e); });
+        document.addEventListener('touchend', function(e){
+            lastTouchAt = Date.now();
+            // The panel has just changed under the finger: without this the tap's own click would
+            // land on whatever is there now (a panel button, or a Torn row behind it).
+            if (end() && e.cancelable) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+        document.addEventListener('touchcancel', function(){ lastTouchAt = Date.now(); if (dragging) { end(); } else { candidate = false; } });
 
         // Capture-phase on the bar itself: runs before any child's own click handler, so the
         // click that follows a drag never reaches Fill All or the settings cog. Listening on the
@@ -3003,10 +3038,10 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             const grip = document.createElement('span');
             grip.className = 'tmf-fillall-grip';
             grip.innerHTML = svgIcon('grip');
-            grip.title = 'Drag to move; drop near an edge to minimise';
+            grip.title = 'Drag to move';
             const head = document.createElement('div');
             head.className = 'tmf-fillall-head';
-            head.title = 'Click to open or close';
+            head.title = 'Freaky Market Helper: click to open or close, drag to move';
             const body = document.createElement('div');
             body.className = 'tmf-fillall-body';
             // Second way into the settings, next to the always-visible Fill All button —
@@ -3031,11 +3066,16 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             selectAll.style.display = 'none';
             selectAll.addEventListener('click', function(event){
                 event.stopPropagation();
-                if (selectAllRunning){
-                    pressNext();
-                } else {
-                    selectAllVisible();
-                }
+                pressSelectRow(false);
+            });
+            const clearAll = document.createElement('span');
+            clearAll.className = 'tmf-fillall-report tmf-clear-all';
+            clearAll.title = 'Empty every filled item showing, one item per press. Press Next for each one.';
+            clearAll.innerHTML = svgIcon('ban') + '<span class="tmf-report-label">Clear all</span>';
+            clearAll.style.display = 'none';
+            clearAll.addEventListener('click', function(event){
+                event.stopPropagation();
+                pressSelectRow(true);
             });
             const checkRowsBtn = document.createElement('span');
             checkRowsBtn.className = 'tmf-fillall-report tmf-check-rows';
@@ -3085,9 +3125,9 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                     dollar.classList.toggle('tmf-fillall-dollar--on', dollarBazaar);
                     showToast(dollarBazaar ? 'Dollar bazaar ON: fills list at $1.' : 'Dollar bazaar off: normal pricing.');
                 });
-                body.append(btn, selectAll, checkRowsBtn, updateAll, report, cog, dollar, stopRow);
+                body.append(btn, selectAll, clearAll, checkRowsBtn, updateAll, report, cog, dollar, stopRow);
             } else {
-                body.append(btn, selectAll, checkRowsBtn, report, cog, stopRow);
+                body.append(btn, selectAll, clearAll, checkRowsBtn, report, cog, stopRow);
             }
             body.append(buildQuickChanges());
             const title = document.createElement('span');
@@ -3096,7 +3136,10 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             const chev = document.createElement('span');
             chev.className = 'tmf-fillall-chev';
             chev.innerHTML = svgIcon('chevron');
-            head.append(grip, title, dot, chev);
+            const bubble = document.createElement('span');
+            bubble.className = 'tmf-fillall-bubble';
+            bubble.textContent = 'FMH';
+            head.append(grip, title, dot, chev, bubble);
             bar.append(head, body);
             report.addEventListener('click', function(event){
                 event.stopPropagation();
@@ -3396,6 +3439,9 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     }
 
     function syncStopRow(){
+        document.querySelectorAll('.tmf-fillall-bar').forEach(function(el){
+            el.classList.toggle('tmf-fillall-bar--run', anyRunActive());
+        });
         document.querySelectorAll('.tmf-step-stop').forEach(function(el){
             // Always takes up its space, so the buttons never move while you tap Next.
             el.style.visibility = anyRunActive() ? 'visible' : 'hidden';
@@ -4034,23 +4080,33 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         });
     }
 
+    // Select all and Clear all are two buttons sharing one runner. The running one shows the
+    // progress; the other keeps its name, so neither ever turns into the other.
+    let selectAllClearing = false;
     function setSelectAllLabel(text){
-        document.querySelectorAll('.tmf-select-all .tmf-report-label').forEach(function(el){ el.textContent = text; });
+        let selector = selectAllClearing ? '.tmf-clear-all' : '.tmf-select-all';
+        document.querySelectorAll(selector + ' .tmf-report-label').forEach(function(el){ el.textContent = text; });
     }
 
-    // "Select all" while something is left to fill, "Clear all" once everything showing is filled.
     function refreshSelectAllLabel(){
-        if (selectAllRunning || !document.querySelector('.tmf-select-all')){
+        if (selectAllRunning){
             return;
         }
-        let rows = selectAllRows();
-        let open = rows.filter(function(row){
-            return row.querySelector('.fmh-button').getAttribute('data-action-flag') === 'fill';
-        });
-        setSelectAllLabel(rows.length > 0 && open.length === 0 ? 'Clear all' : 'Select all');
+        document.querySelectorAll('.tmf-select-all .tmf-report-label').forEach(function(el){ el.textContent = 'Select all'; });
+        document.querySelectorAll('.tmf-clear-all .tmf-report-label').forEach(function(el){ el.textContent = 'Clear all'; });
     }
 
-    async function selectAllVisible(){
+    function pressSelectRow(clearing){
+        if (!selectAllRunning){
+            selectAllVisible(clearing);
+        } else if (selectAllClearing === clearing){
+            pressNext();
+        } else {
+            showToast((selectAllClearing ? 'Clear all' : 'Select all') + ' is going. Press Next to carry on, or Stop.');
+        }
+    }
+
+    async function selectAllVisible(clearing){
         if (selectAllRunning){
             return;
         }
@@ -4058,24 +4114,32 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             showToast('Fill favourites is running. Stop it first.');
             return;
         }
-        checkApiKey();
-        if (needsTornApiKey() && !hasUsableApiKey()){
-            showToast('A public Torn API key is needed for this price source. Add one in Settings.');
+        if (manageUpdating){
+            showToast('Another run is going. Press Next to carry on, or Stop.');
             return;
+        }
+        if (!clearing){
+            checkApiKey();
+            if (needsTornApiKey() && !hasUsableApiKey()){
+                showToast('A public Torn API key is needed for this price source. Add one in Settings.');
+                return;
+            }
         }
         let rows = selectAllRows();
         if (rows.length === 0){
-            showToast('No items showing to select.');
+            showToast('No items showing.');
             return;
         }
-        let wantFill = rows.some(function(row){
-            return row.querySelector('.fmh-button').getAttribute('data-action-flag') === 'fill';
-        });
-        let flag = wantFill ? 'fill' : 'clear';
+        let flag = clearing ? 'clear' : 'fill';
         let todo = rows.filter(function(row){
             return row.querySelector('.fmh-button').getAttribute('data-action-flag') === flag;
         });
+        if (todo.length === 0){
+            showToast(clearing ? 'Nothing to clear.' : 'Everything showing is already filled.');
+            return;
+        }
         selectAllRunning = true;
+        selectAllClearing = clearing;
         selectAllStop = false;
         syncStopRow();
         clearRowMarks();
@@ -4106,7 +4170,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 try {
                     status = await performFill(button, id, false);
                 } catch (error) {
-                    console.error("[FreakyMarketHelper] Select all failed for item " + id + ":", error);
+                    console.error("[FreakyMarketHelper] Select all / Clear all failed for item " + id + ":", error);
                     status = 'error';
                 }
                 if (status === 'rate-limited'){
@@ -4152,7 +4216,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             document.querySelectorAll('.tmf-row-busy, .tmf-row-wait').forEach(function(el){ markRow(el, null); });
             refreshSelectAllLabel();
         }
-        let parts = [(wantFill ? 'Selected ' : 'Cleared ') + counts.ok];
+        let parts = [(clearing ? 'Cleared ' : 'Selected ') + counts.ok];
         if (counts.skipped > 0){ parts.push(counts.skipped + ' left out by your quantity setting'); }
         if (counts.failed > 0){ parts.push(counts.failed + ' failed (press again to retry them)'); }
         showToast((finished ? '' : 'Paused. ') + parts.join(', ') + '.');
