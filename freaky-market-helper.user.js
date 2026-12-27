@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.4
+// @version      1.7.5
 // @description  Fill your Torn Item Market and Bazaar listings. Every action is yours: one press, one item. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -73,7 +73,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.7.4";
+    const SCRIPT_VERSION = "1.7.5";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -225,6 +225,17 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-bz-controls .fmh-inline{margin:0}
 .tmf-bz-controls .tmf-select{margin:0 4px 0 0}
 .tmf-bz-row .name-wrap:has(.tmf-bz-controls){flex-wrap:wrap}
+
+/* Manage rows on a phone: the Update button becomes an icon so the name and Torn's own controls fit */
+@media (max-width:600px){
+.tmf-mg-row [class*=desc___],.tmf-mg-row .name-wrap{flex:1 1 0!important;min-width:0!important}
+.tmf-mg-row [class*=desc___]>*:not(.fmh-button):not(.tmf-fav){min-width:0}
+.tmf-mg-row [class*=desc___],.tmf-mg-row .name-wrap,.tmf-mg-row [class*=desc___] :is(b,span,p):not([class*=tmf-]):not(.fmh-button){font-size:12px!important;line-height:14px!important}
+.tmf-mg-row .fmh-button.fmh-inline{flex:0 0 28px;width:28px!important;min-width:28px;margin:0 0 0 auto}
+.tmf-mg-row .fmh-button.fmh-inline .fmh-btn{width:28px;min-width:28px;padding:0;font-size:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234cc38a' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14.3-4M4 4v4h4'/%3E%3Cpath d='M4 13a8 8 0 0 0 14.3 4M20 20v-4h-4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:center!important;background-size:16px 16px!important}
+.tmf-mg-row .fmh-button.fmh-inline.tmf-npc .fmh-btn{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e0a63e' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14.3-4M4 4v4h4'/%3E%3Cpath d='M4 13a8 8 0 0 0 14.3 4M20 20v-4h-4'/%3E%3C/svg%3E")!important}
+.tmf-mg-row .tmf-fav{flex:0 0 24px;margin:0!important}
+}
 
 /* Panel */
 .tmf-fillall-bar{position:fixed;bottom:112px;right:16px;width:224px;box-sizing:border-box;background:var(--tmf-bg);border:1px solid var(--tmf-line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:999999;touch-action:none;overflow:hidden;font-family:var(--tmf-sans);transition:border-color .2s var(--tmf-ease)}
@@ -390,6 +401,13 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.7.5",
+            date: "2026-12-27",
+            changes: [
+                'Roomier Manage rows on phones: the Update button is now a small refresh icon, so item names have space and Torn\'s own arrow stays inside the row. Desktop is unchanged.'
+            ]
+        },
         {
             version: "1.7.4",
             date: "2026-12-26",
@@ -3741,7 +3759,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 refreshRowItemId(header);
                 return;
             }
-            header.classList.add('tmf-bz-row', 'fmh-processed');
+            header.classList.add('tmf-bz-row', 'tmf-mg-row', 'fmh-processed');
             header.dataset.tmfItemId = id;
             let descHost = header.querySelector('[class*=desc___]') ?? header.querySelector('.name-wrap');
             let detailsHost = header.querySelector('[class*=bonuses___]') ?? descHost ?? img.parentElement;
