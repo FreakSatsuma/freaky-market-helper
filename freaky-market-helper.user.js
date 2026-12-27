@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.0
-// @description  Fill your Torn Item Market and Bazaar listings in one click. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
+// @version      1.7.1
+// @description  Fill your Torn Item Market and Bazaar listings. Every action is yours: one press, one item. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
 // @match        https://www.torn.com/page.php?sid=ItemMarket*
@@ -20,6 +20,11 @@
 /*
  * Freaky Market Helper
  * Copyright (c) 2026 FreakSatsuma [4313844]
+ *
+ * API key use: a PUBLIC (lowest access level) Torn API key is used only to read item prices from
+ * api.torn.com. It is stored in this browser's local storage, never sent anywhere else and never
+ * shared. weav3r.dev is only asked for item ids (opt-in price source, see https://weav3r.dev).
+ * Actions on the page: the script never clicks for you; it fills boxes one item per press.
  *
  * Based on "Torn Market Filler" by Silmaril [2665762], MIT License. The Bazaar click-to-fill
  * behaviour follows the idea of "Bazaar Auto Price" by tos and Lugburz.
@@ -68,7 +73,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.7.0";
+    const SCRIPT_VERSION = "1.7.1";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -236,7 +241,6 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-fillall-btn.torn-btn:hover{background:#fff}
 .tmf-fillall-btn.torn-btn:active{transform:scale(.98)}
 .tmf-fillall-btn.torn-btn:focus-visible{outline:2px solid var(--tmf-accent);outline-offset:2px}
-.tmf-fillall-bar--active .tmf-fillall-btn.torn-btn{color:#f4a3a5;background:rgba(229,72,77,.18);box-shadow:inset 0 0 0 1px rgba(229,72,77,.4)}
 .tmf-fillall-cog,.tmf-fillall-report,.tmf-fillall-dollar,.tmf-quick-toggle{cursor:pointer;display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;border-radius:8px;background:transparent;color:var(--tmf-dim);font:400 13px/16px var(--tmf-sans);user-select:none;-webkit-user-select:none;transition:background-color .15s var(--tmf-ease),color .15s var(--tmf-ease)}
 .tmf-fillall-cog:hover,.tmf-fillall-report:hover,.tmf-fillall-dollar:hover,.tmf-quick-toggle:hover{background:var(--tmf-bg2);color:var(--tmf-text)}
 .tmf-fillall-cog .tmf-icon,.tmf-fillall-report .tmf-icon,.tmf-fillall-dollar .tmf-icon,.tmf-quick-toggle .tmf-icon{color:var(--tmf-mute)}
@@ -389,6 +393,19 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.7.1",
+            date: "2026-12-26",
+            changes: [
+                'Built to follow Torn\'s scripting rules: the script never clicks for you any more, and every item is one press from you.',
+                'Fill favourites, Select all and Update all now work one item per press. The first press does the first item, then the button turns into Next. A Stop row appears while a run is going.',
+                'Tick boxes (single-item rows such as clothing) and opening a row on the Manage page are yours to do. Update all asks you to open a closed row, then press Next.',
+                'Update all no longer scrolls the page to load your whole list. Scroll down yourself and press it again for more items.',
+                'When the API limit is hit you are told, and the next press tries the same item again.',
+                'API errors for an inactive owner or a paused key are handled like a wrong key: the saved key is removed.',
+                'The script description, the key prompt and Settings now say how your API key is used.'
+            ]
+        },
         {
             version: "1.7.0",
             date: "2026-12-26",
@@ -681,13 +698,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 
     // "Fill All" auto-fill mode state. One activation fills each favourite item once;
     // rows appearing later (category/tab switches) are picked up by the mutation observer.
-    const FILL_COOLDOWN_MIN_MS = 600;
-    const FILL_COOLDOWN_MAX_MS = 1000;
-    const RATE_LIMIT_PAUSE_MIN_MS = 3000;
-    const RATE_LIMIT_PAUSE_MAX_MS = 10000;
     // A row that is still rate-limited after this many pauses is given up on, so one stubborn
     // item cannot hold the whole run (and the API) hostage.
-    const MAX_RATE_LIMIT_RETRIES = 5;
     let autoFillActive = false;
     let autoFillLoopRunning = false;
     let autoFillQueue = [];
@@ -1478,6 +1490,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         }
         switch (data.error.code){
             case 2:
+            case 13:
+            case 18:
                 apiKey = null;
                 localStorage.removeItem("freaky-market-helper-apikey");
                 console.error("[FreakyMarketHelper] Incorrect Api Key:", data);
@@ -1986,10 +2000,10 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                     return 'skipped';
                 }
                 if (!checkbox.checked){
-                    checkbox.click();
+                    hintTickBox();
                 }
             } else if (checkbox.checked){
-                checkbox.click();
+                hintTickBox();
             }
             return 'ok';
         }
@@ -2974,22 +2988,40 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             report.innerHTML = svgIcon('receipt') + '<span class="tmf-report-label">Session receipt</span><span class="tmf-report-count"></span>';
             const selectAll = document.createElement('span');
             selectAll.className = 'tmf-fillall-report tmf-select-all';
-            selectAll.title = 'Price and fill every item showing, top to bottom (with a category tab open: just that tab). Press again when all are filled to clear them.';
+            selectAll.title = 'Fill every item showing, top to bottom, one item per press (with a category tab open: just that tab). Press Next for each one.';
             selectAll.innerHTML = svgIcon('select') + '<span class="tmf-report-label">Select all</span>';
             selectAll.style.display = 'none';
             selectAll.addEventListener('click', function(event){
                 event.stopPropagation();
-                selectAllVisible();
+                if (selectAllRunning){
+                    pressNext();
+                } else {
+                    selectAllVisible();
+                }
             });
             const updateAll = document.createElement('span');
             updateAll.className = 'tmf-fillall-report tmf-update-all';
-            updateAll.title = 'Re-price every listing on this page with your Bazaar setting. Listings at $1 are left alone.';
+            updateAll.title = 'Re-price the listings on this page one per press with your Bazaar setting. Listings at $1 are left alone.';
             updateAll.innerHTML = svgIcon('refresh') + '<span class="tmf-report-label">Update all</span>';
             updateAll.style.display = 'none';
             updateAll.addEventListener('click', function(event){
                 event.stopPropagation();
-                updateAllManage();
+                if (manageUpdating){
+                    pressNext();
+                } else {
+                    updateAllManage();
+                }
             });
+            const stopRow = document.createElement('span');
+            stopRow.className = 'tmf-fillall-report tmf-step-stop';
+            stopRow.title = 'Stop the current run';
+            stopRow.innerHTML = svgIcon('x') + '<span class="tmf-report-label">Stop</span>';
+            stopRow.style.display = 'none';
+            stopRow.addEventListener('click', function(event){
+                event.stopPropagation();
+                stopEverything();
+            });
+            body.append(stopRow);
             if (isBazaarPage){
                 const dollar = document.createElement('span');
                 dollar.className = 'tmf-fillall-dollar';
@@ -3031,7 +3063,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             btn.addEventListener('click', function(event){
                 event.stopPropagation();
                 if (autoFillActive) {
-                    stopAutoFill();
+                    pressNext();
                 } else {
                     startAutoFill();
                 }
@@ -3096,7 +3128,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         let bar = document.querySelector(".tmf-fillall-bar");
         if (bar != null) {
             let idle = (isBazaarPage && getCurrentPage() === pages.ViewItems) ? "Update favourites" : "Fill favourites";
-            bar.querySelector(".tmf-fillall-btn").value = autoFillActive ? "Stop" : idle;
+            bar.querySelector(".tmf-fillall-btn").value = autoFillActive ? (autoFillLabel || "Working...") : idle;
             bar.classList.toggle("tmf-fillall-bar--active", autoFillActive);
         }
         let border = document.querySelector(".tmf-viewport-border");
@@ -3138,6 +3170,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         autoFillQueuedIds = new Set();
         autoFillDoneIds = new Set();
         autoFillRetries = new Map();
+        autoFillLabel = 'Working...';
+        syncStopRow();
         updateAutoFillUI();
         enqueueVisibleFavourites();
         runAutoFillLoop();
@@ -3145,6 +3179,9 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 
     function stopAutoFill(){
         autoFillActive = false;
+        autoFillLabel = '';
+        releaseStep();
+        syncStopRow();
         autoFillQueue = [];
         autoFillQueuedIds.clear();
         updateAutoFillUI();
@@ -3188,7 +3225,6 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         }
         autoFillQueuedIds.add(itemId);
         autoFillQueue.push(wrapper);
-        runAutoFillLoop();
     }
 
     async function runAutoFillLoop(){
@@ -3224,15 +3260,14 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                     status = "error";
                 }
                 if (status === "rate-limited") {
-                    let attempts = (autoFillRetries.get(itemId) ?? 0) + 1;
-                    autoFillRetries.set(itemId, attempts);
-                    if (attempts <= MAX_RATE_LIMIT_RETRIES) {
-                        markRow(wrapper, 'wait');
-                        autoFillQueue.unshift(wrapper); // retry the same row after the pause
-                        await sleep(randomBetween(RATE_LIMIT_PAUSE_MIN_MS, RATE_LIMIT_PAUSE_MAX_MS));
-                        continue;
+                    markRow(wrapper, 'wait');
+                    autoFillQueue.unshift(wrapper); // the same row again on the next press
+                    showToast('API limit reached. Wait a few seconds, then press Next to try this item again.');
+                    let go = await awaitStep(setAutoFillLabel, 'Next (retry)');
+                    if (!go) {
+                        break;
                     }
-                    console.warn("[FreakyMarketHelper] Fill All giving up on item " + itemId + " after repeated rate limits.");
+                    continue;
                 }
                 if (status === "invalid-key") {
                     console.error("[FreakyMarketHelper] Stopping Fill All: API key is invalid.");
@@ -3245,14 +3280,82 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 if (status !== "ok" && status !== "skipped") {
                     console.warn("[FreakyMarketHelper] Fill All skipped item " + itemId + " after error.");
                 }
-                await sleep(randomBetween(FILL_COOLDOWN_MIN_MS, FILL_COOLDOWN_MAX_MS));
+                if (autoFillActive && autoFillQueue.length > 0) {
+                    let go = await awaitStep(setAutoFillLabel, 'Next (' + autoFillQueue.length + ' left)');
+                    if (!go) {
+                        break;
+                    }
+                }
             }
         } finally {
             autoFillLoopRunning = false;
         }
-        // Rows enqueued while the loop was winding down (e.g. during the last cooldown)
-        if (autoFillActive && autoFillQueue.length > 0) {
-            runAutoFillLoop();
+        if (autoFillActive && autoFillQueue.length === 0) {
+            stopAutoFill();
+            showToast('Done. Press Fill favourites again for any rows that show later.');
+        }
+    }
+
+    let autoFillLabel = '';
+    function setAutoFillLabel(text){
+        autoFillLabel = text;
+        updateAutoFillUI();
+    }
+
+    // ---- Human-paced steps --------------------------------------------------------------------
+    // Torn wants every action to come from a real press. The bulk buttons therefore work one item
+    // per press: the first press does the first item, then the same button turns into "Next" and
+    // each further press does exactly one more. The script never clicks anything on the page.
+    let stepWaiter = null;
+    let stepRuns = 0;
+
+    function awaitStep(setLabel, text){
+        setLabel(text);
+        syncStopRow();
+        return new Promise(function(resolve){ stepWaiter = resolve; });
+    }
+
+    function pressNext(){
+        if (stepWaiter == null){
+            return false;
+        }
+        let resolve = stepWaiter;
+        stepWaiter = null;
+        resolve(true);
+        return true;
+    }
+
+    function releaseStep(){
+        if (stepWaiter != null){
+            let resolve = stepWaiter;
+            stepWaiter = null;
+            resolve(false);
+        }
+    }
+
+    function stopEverything(){
+        stopAutoFill();
+        selectAllStop = true;
+        manageStopRequested = true;
+        releaseStep();
+        showToast('Stopped. Press the button again to start over.');
+    }
+
+    function anyRunActive(){
+        return autoFillActive || selectAllRunning || manageUpdating;
+    }
+
+    function syncStopRow(){
+        document.querySelectorAll('.tmf-step-stop').forEach(function(el){
+            el.style.display = anyRunActive() ? '' : 'none';
+        });
+    }
+
+    let tickHintShown = false;
+    function hintTickBox(){
+        if (!tickHintShown){
+            tickHintShown = true;
+            showToast('This item has a tick box: tick it yourself, the script does not click for you.');
         }
     }
 
@@ -3594,17 +3697,6 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         });
     }
 
-    // The little arrow that opens a row, when the price box is not on the page until it is open.
-    function findManageToggle(header){
-        let candidates = header.querySelectorAll('[aria-expanded], [class*=arrow], [class*=Arrow], [class*=expand], [class*=toggle], [class*=chevron], [class*=caret]');
-        for (let i = 0; i < candidates.length; i++){
-            if (candidates[i].closest('.fmh-button, .tmf-fav') == null){
-                return candidates[i];
-            }
-        }
-        return null;
-    }
-
     function scanManageRows(root){
         manageImages(root).forEach(function(img){
             let header = manageHeader(img, root);
@@ -3650,14 +3742,11 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         }
         let inputs = manageInputs(header);
         if (inputs.length === 0){
-            let toggle = findManageToggle(header);
-            if (toggle != null){
-                toggle.click();
-                for (let tries = 0; tries < 25 && inputs.length === 0; tries++){
-                    await sleep(100);
-                    inputs = manageInputs(header);
-                }
+            // A closed row is opened by you, never by the script.
+            if (!quiet){
+                showToast('Open this item first (tap its bar), then press Update.');
             }
+            return 'closed';
             if (inputs.length === 0){
                 if (!quiet){
                     showToast('Open this item first (tap its arrow), then press Update.');
@@ -3735,7 +3824,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         manageProgressText = total > 0 ? position + '/' + total : '';
         let pct = total > 0 ? Math.round((position - 1) / total * 100) : 0;
         document.querySelectorAll('.tmf-update-all').forEach(function(el){ el.style.setProperty('--tmf-pct', pct + '%'); });
-        setUpdateAllLabel(total > 0 ? 'Stop ' + manageProgressText : 'Stop');
+        setUpdateAllLabel(total > 0 ? 'Working ' + manageProgressText : 'Working...');
     }
 
     // Update all remembers which items it has already finished (ids only, kept 30 minutes), so a
@@ -3783,24 +3872,6 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         }
     }
 
-    // Sleeps out an API limit with a countdown on the running button. Returns early if Stop is
-    // pressed. `ui` supplies how to write the label, whether Stop was pressed, and the progress text.
-    async function waitOutRateLimit(attempt, ui){
-        let base = RATE_LIMIT_BACKOFF_S[Math.min(attempt, RATE_LIMIT_BACKOFF_S.length) - 1];
-        let seconds = Math.round(base + Math.random() * 4);
-        for (let left = seconds; left > 0 && !ui.stopped(); left--){
-            ui.label('Waiting ' + left + 's ' + ui.progress());
-            await sleep(1000);
-        }
-        ui.label('Stop ' + ui.progress());
-    }
-
-    const manageWaitUi = {
-        label: function(text){ setUpdateAllLabel(text); },
-        stopped: function(){ return manageStopRequested; },
-        progress: function(){ return manageProgressText; }
-    };
-
     // ---- Select all (Add Items) -------------------------------------------------------------
     // Prices and fills every row that is showing, top to bottom, exactly as ticking each row's
     // select box would. With a category tab open that is just that tab's items. When every
@@ -3834,12 +3905,10 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 
     async function selectAllVisible(){
         if (selectAllRunning){
-            selectAllStop = true;
-            showToast('Stopping after this item...');
             return;
         }
         if (autoFillActive){
-            showToast('Fill All is running. Stop it first.');
+            showToast('Fill favourites is running. Stop it first.');
             return;
         }
         checkApiKey();
@@ -3861,6 +3930,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         });
         selectAllRunning = true;
         selectAllStop = false;
+        syncStopRow();
         clearRowMarks();
         let counts = { ok: 0, skipped: 0, failed: 0 };
         let finished = true;
@@ -3882,7 +3952,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                     continue;
                 }
                 selectAllProgress = (i + 1) + '/' + todo.length;
-                setSelectAllLabel('Stop ' + selectAllProgress);
+                setSelectAllLabel('Working ' + selectAllProgress);
                 markRow(row, 'busy');
                 followRow(row);
                 let status;
@@ -3899,12 +3969,14 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                         showToast('Still rate limited after a long wait. Press Select all to continue.');
                         break;
                     }
-                    if (limitWaits === 1 || limitWaits % 3 === 0){
-                        showToast('API limit reached. Waiting for it to refresh, then carrying on at item ' + (i + 1) + ' of ' + todo.length + '. Press Stop to pause.');
-                    }
+                    showToast('API limit reached. Wait a few seconds, then press Next to try this item again.');
                     markRow(row, 'wait');
-                    await waitOutRateLimit(limitWaits, ui);
+                    let goOn = await awaitStep(setSelectAllLabel, 'Next (retry)');
                     markRow(row, 'busy');
+                    if (!goOn){
+                        finished = false;
+                        break;
+                    }
                     i--;
                     continue;
                 }
@@ -3918,12 +3990,18 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 if (status === 'ok'){ counts.ok++; markRow(row, 'done'); }
                 else if (status === 'skipped'){ counts.skipped++; markRow(row, 'skip'); }
                 else { counts.failed++; markRow(row, 'fail'); }
-                await sleep(randomBetween(FILL_COOLDOWN_MIN_MS, FILL_COOLDOWN_MAX_MS));
+                if (i < todo.length - 1 && !selectAllStop){
+                    let goOn = await awaitStep(setSelectAllLabel, 'Next ' + selectAllProgress);
+                    if (!goOn){
+                        break;
+                    }
+                }
             }
             finished = finished && !selectAllStop;
         } finally {
             selectAllRunning = false;
             selectAllProgress = '';
+            syncStopRow();
             document.querySelectorAll('.tmf-row-busy, .tmf-row-wait').forEach(function(el){ markRow(el, null); });
             refreshSelectAllLabel();
         }
@@ -3933,37 +4011,12 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         showToast((finished ? '' : 'Paused. ') + parts.join(', ') + '.');
     }
 
-    // Torn may draw a long Manage list in pieces as you scroll. Scroll down until no new items
-    // appear, then back to the top, so a run starts from the complete list.
-    async function loadWholeManageList(){
-        let root = manageRoot();
-        let last = -1;
-        let stable = 0;
-        for (let i = 0; i < 30 && stable < 2; i++){
-            let imgs = manageImages(root);
-            stable = imgs.length === last ? stable + 1 : 0;
-            last = imgs.length;
-            if (imgs.length > 0){
-                try {
-                    imgs[imgs.length - 1].scrollIntoView({ block: 'end' });
-                } catch (error) {
-                    window.scrollTo(0, document.body.scrollHeight);
-                }
-            }
-            await sleep(450);
-        }
-        window.scrollTo(0, 0);
-        await sleep(150);
-    }
-
     // Update every listing on the Manage page, one after another, leaving $1 listings and
     // excluded items alone. Pressing the button again while it runs stops it (the progress is
     // kept, so pressing it once more continues). When the API limit is hit it waits for the limit
     // to refresh and carries on with the same item, for as long as it takes.
     async function updateAllManage(){
         if (manageUpdating){
-            manageStopRequested = true;
-            showToast('Stopping after this item... Press Update all again to continue later.');
             return;
         }
         checkApiKey();
@@ -3973,7 +4026,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         }
         manageUpdating = true;
         manageStopRequested = false;
-        setUpdateAllLabel('Stop');
+        syncStopRow();
+        setUpdateAllLabel('Working...');
         let done = loadUpdateProgress();
         clearRowMarks();
         let counts = { ok: 0, same: 0, dollar: 0, excluded: 0, skipped: 0, failed: 0, resumed: 0 };
@@ -3981,7 +4035,6 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         let total = 0;
         let position = 0;
         try {
-            await loadWholeManageList();
             let root = manageRoot();
             let listHeaders = function(){
                 return manageImages(root).map(function(img){ return manageHeader(img, root); });
@@ -3989,12 +4042,19 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             let headers = listHeaders();
             total = headers.length;
             let alreadyDone = headers.filter(function(h){ return done.has(manageItemId(h)); }).length;
+            if (total > 0 && alreadyDone === total){
+                // Everything showing was done by an earlier run: start a fresh one.
+                done = new Set();
+                clearUpdateProgress();
+                alreadyDone = 0;
+            }
             if (alreadyDone > 0){
                 showToast('Continuing: ' + alreadyDone + ' of ' + total + ' items were already updated, skipping those.');
             }
             let limitWaits = 0;
             let completed = true;
             let visited = new Set();
+            let closedTries = new Map();
             // Top to bottom through every listing. A second look at the end picks up any item
             // Torn drew late, so nothing in the bazaar is left unchecked.
             for (let pass = 0; pass < 4 && completed && !manageStopRequested; pass++){
@@ -4033,6 +4093,33 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                         console.error("[FreakyMarketHelper] Update failed for item " + id + ":", error);
                         status = 'error';
                     }
+                    if (status === 'closed'){
+                        closedTries.set(id, (closedTries.get(id) ?? 0) + 1);
+                        if (closedTries.get(id) === 1){
+                            showToast('Open this item yourself (tap its bar), then press Next.');
+                            markRow(header, 'wait');
+                            let goOn = await awaitStep(setUpdateAllLabel, 'Next (open it) ' + manageProgressText);
+                            markRow(header, 'busy');
+                            if (!goOn){
+                                completed = false;
+                                break;
+                            }
+                            visited.delete(id);
+                            position--;
+                            i--;
+                            continue;
+                        }
+                        counts.skipped++;
+                        markRow(header, 'fail');
+                        if (i < headers.length - 1 && !manageStopRequested){
+                            let goOn = await awaitStep(setUpdateAllLabel, 'Next ' + manageProgressText);
+                            if (!goOn){
+                                completed = false;
+                                break;
+                            }
+                        }
+                        continue;
+                    }
                     if (status === 'rate-limited'){
                         limitWaits++;
                         if (limitWaits > MAX_CONSECUTIVE_LIMIT_WAITS){
@@ -4040,12 +4127,14 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                             showToast('Still rate limited after a long wait. Progress is saved: press Update all to continue.');
                             break;
                         }
-                        if (limitWaits === 1 || limitWaits % 3 === 0){
-                            showToast('API limit reached. Waiting for it to refresh, then carrying on at item ' + position + ' of ' + total + '. Press Stop to pause.');
-                        }
+                        showToast('API limit reached. Wait a few seconds, then press Next to try this item again.');
                         markRow(header, 'wait');
-                        await waitOutRateLimit(limitWaits, manageWaitUi);
+                        let goOn = await awaitStep(setUpdateAllLabel, 'Next (retry) ' + manageProgressText);
                         markRow(header, 'busy');
+                        if (!goOn){
+                            completed = false;
+                            break;
+                        }
                         visited.delete(id);
                         position--;
                         i--;
@@ -4063,19 +4152,26 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                     else if (status === 'dollar'){ counts.dollar++; done.add(id); saveUpdateProgress(done); markRow(header, 'skip'); }
                     else if (status === 'skipped'){ counts.skipped++; markRow(header, 'fail'); }
                     else { counts.failed++; markRow(header, 'fail'); }
-                    await sleep(randomBetween(FILL_COOLDOWN_MIN_MS, FILL_COOLDOWN_MAX_MS));
+                    if (!manageStopRequested && (i < headers.length - 1 || pass < 3)){
+                        let more = i < headers.length - 1;
+                        if (more){
+                            let goOn = await awaitStep(setUpdateAllLabel, 'Next ' + manageProgressText);
+                            if (!goOn){
+                                completed = false;
+                                break;
+                            }
+                        }
+                    }
                 }
             }
             finished = completed && !manageStopRequested;
         } finally {
             manageUpdating = false;
+            syncStopRow();
             manageProgressText = '';
             document.querySelectorAll('.tmf-update-all').forEach(function(el){ el.style.setProperty('--tmf-pct', '0%'); });
             document.querySelectorAll('.tmf-row-busy, .tmf-row-wait').forEach(function(el){ markRow(el, null); });
             setUpdateAllLabel('Update all');
-        }
-        if (finished){
-            clearUpdateProgress();
         }
         let parts = ['Updated ' + counts.ok];
         if (counts.same > 0){ parts.push(counts.same + ' already up to date'); }
@@ -4085,7 +4181,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         if (counts.skipped > 0){ parts.push(counts.skipped + ' not opened'); }
         if (counts.failed > 0){ parts.push(counts.failed + ' failed (press Update all again to retry them)'); }
         if (finished){
-            showToast(parts.join(', ') + '. Press Save changes to keep them.');
+            showToast(parts.join(', ') + '. Scroll down to load any more of your items and press Update all again for those. Press Save changes to keep them.');
         } else {
             showToast('Paused at item ' + position + ' of ' + total + '. ' + parts.join(', ') + '. Press Update all to continue.');
         }
@@ -4104,10 +4200,11 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             document.querySelectorAll(selector).forEach(function(el){ el.style.display = show ? '' : 'none'; });
         };
         setShown('.tmf-update-all', manage);
-        setShown('.tmf-fillall-report:not(.tmf-update-all)', page === pages.AddItems);
+        setShown('.tmf-fillall-report:not(.tmf-update-all):not(.tmf-step-stop)', page === pages.AddItems);
         setShown('.tmf-fillall-dollar', page === pages.AddItems);
         updateAutoFillUI();
         refreshSelectAllLabel();
+        syncStopRow();
     }
 
     // ---- Session receipt ---------------------------------------------------------------------
@@ -4539,6 +4636,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                         '<input type="password" class="tmf-modal-apikey" placeholder="Public API key (16 characters)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">' +
                         '<span class="tmf-modal-key-reveal" title="Show the key">Show</span>' +
                     '</div>' +
+                    '<p class="tmf-modal-sub">Use a Public key. It is kept only in this browser, never shared, and only used to read item prices from Torn. weav3r.dev (the bazaar price source) is only sent item ids, never your key.</p>' +
                 '</div>' +
                 '<div class="tmf-modal-section">' +
                     '<h4>Per-category overrides</h4>' +
@@ -5064,7 +5162,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         if (!checkExisting || !hasUsableApiKey()){
             // Never pre-filled: a browser prompt shows its contents in plain text, and this
             // dialog is the one that ends up on screen when the script is being demonstrated.
-            let userInput = prompt("Please enter a PUBLIC Api Key, it will be used to get current bazaar prices:", '');
+            let userInput = prompt("Please enter a PUBLIC Api Key. It is kept only in this browser, never shared, and only used to read item prices from Torn:", '');
             if (userInput !== null && userInput.trim().length == 16) {
                 apiKey = userInput.trim();
                 localStorage.setItem("freaky-market-helper-apikey", apiKey);
