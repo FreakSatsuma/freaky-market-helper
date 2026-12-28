@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.6
+// @version      1.7.7
 // @description  Fill your Torn Item Market and Bazaar listings. Every action is yours: one press, one item. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -73,7 +73,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.7.6";
+    const SCRIPT_VERSION = "1.7.7";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -193,17 +193,17 @@
 .tmf-icon{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;display:block}
 .tmf-icon--dots{fill:currentColor;stroke:none}
 
-/* Row buttons: Fill / Update / Clear */
+/* Row buttons: Fill / Update / Clear. Solid colours, so they read on Torn's light and dark rows */
 .fmh-button.input-money-symbol{display:inline-flex!important;align-items:center;justify-content:center;width:auto!important;min-width:48px;padding:0!important;background:none!important;border:0!important}
-.fmh-button .fmh-btn{all:unset;box-sizing:border-box;cursor:pointer;min-width:48px;padding:0 12px;height:100%;min-height:28px;display:flex;align-items:center;justify-content:center;font:500 12px/16px var(--tmf-sans);color:var(--tmf-accent);background:rgba(76,195,138,.14);box-shadow:inset 0 0 0 1px rgba(76,195,138,.32);border-radius:6px 0 0 6px;transition:background-color .15s var(--tmf-ease),transform .15s var(--tmf-ease)}
-.fmh-button .fmh-btn:hover{background:rgba(76,195,138,.24)}
+.fmh-button .fmh-btn{all:unset;box-sizing:border-box;cursor:pointer;min-width:48px;padding:0 12px;height:100%;min-height:28px;display:flex;align-items:center;justify-content:center;font:500 12px/16px var(--tmf-sans);color:#fff;background:#23744f;border-radius:6px 0 0 6px;transition:background-color .15s var(--tmf-ease),transform .15s var(--tmf-ease)}
+.fmh-button .fmh-btn:hover{background:#1c6041}
 .fmh-button .fmh-btn:active{transform:scale(.97)}
 .fmh-button .fmh-btn:focus-visible{outline:2px solid var(--tmf-accent);outline-offset:2px}
 .fmh-button.fmh-inline{display:inline-flex!important;vertical-align:middle;align-items:center;margin:0 8px;height:28px;width:auto!important;position:static}
 .fmh-button.fmh-inline .fmh-btn{border-radius:6px;min-height:28px;height:28px}
-.fmh-button[data-action-flag=clear] .fmh-btn{color:var(--tmf-text);background:rgba(237,237,237,.1);box-shadow:inset 0 0 0 1px rgba(237,237,237,.16)}
-.fmh-button[data-action-flag=clear] .fmh-btn:hover{background:rgba(237,237,237,.18)}
-.fmh-button.tmf-npc .fmh-btn{color:var(--tmf-warn)!important;background:rgba(224,166,62,.16)!important;box-shadow:inset 0 0 0 1px rgba(224,166,62,.4)!important}
+.fmh-button[data-action-flag=clear] .fmh-btn{background:#55555b}
+.fmh-button[data-action-flag=clear] .fmh-btn:hover{background:#45454a}
+.fmh-button.tmf-npc .fmh-btn{background-color:#8a5a00!important}
 input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 
 /* Favourite star */
@@ -232,14 +232,13 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-mg-row [class*=desc___]>*:not(.fmh-button):not(.tmf-fav){min-width:0}
 .tmf-mg-row [class*=desc___],.tmf-mg-row .name-wrap,.tmf-mg-row [class*=desc___] :is(b,span,p):not([class*=tmf-]):not(.fmh-button){font-size:12px!important;line-height:14px!important}
 .tmf-mg-row .fmh-button.fmh-inline{flex:0 0 28px;width:28px!important;min-width:28px;margin:0 0 0 auto}
-.tmf-mg-row .fmh-button.fmh-inline .fmh-btn{width:28px;min-width:28px;padding:0;font-size:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234cc38a' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14.3-4M4 4v4h4'/%3E%3Cpath d='M4 13a8 8 0 0 0 14.3 4M20 20v-4h-4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:center!important;background-size:16px 16px!important}
-.tmf-mg-row .fmh-button.fmh-inline.tmf-npc .fmh-btn{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e0a63e' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14.3-4M4 4v4h4'/%3E%3Cpath d='M4 13a8 8 0 0 0 14.3 4M20 20v-4h-4'/%3E%3C/svg%3E")!important}
+.tmf-mg-row .fmh-button.fmh-inline .fmh-btn{width:28px;min-width:28px;padding:0;font-size:0;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 0 0-14.3-4M4 4v4h4'/%3E%3Cpath d='M4 13a8 8 0 0 0 14.3 4M20 20v-4h-4'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:center!important;background-size:16px 16px!important}
 .tmf-mg-row .tmf-fav{flex:0 0 24px;margin:0!important}
 }
 
 /* Panel */
-.tmf-fillall-bar{position:fixed;bottom:112px;right:16px;width:224px;box-sizing:border-box;background:var(--tmf-bg);border:1px solid var(--tmf-line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:999999;touch-action:none;overflow:hidden;font-family:var(--tmf-sans);transition:border-color .2s var(--tmf-ease)}
-.tmf-fillall-head{display:flex;align-items:center;gap:8px;height:40px;padding:0 8px 0 12px;cursor:pointer;color:var(--tmf-text);font:500 13px/16px var(--tmf-sans);user-select:none;-webkit-user-select:none}
+.tmf-fillall-bar{position:fixed;bottom:112px;right:16px;width:224px;max-height:calc(100vh - 120px);max-height:calc(100dvh - 120px);display:flex;flex-direction:column;box-sizing:border-box;background:var(--tmf-bg);border:1px solid var(--tmf-line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:999999;touch-action:none;overflow:hidden;font-family:var(--tmf-sans);transition:border-color .2s var(--tmf-ease)}
+.tmf-fillall-head{display:flex;flex:0 0 auto;align-items:center;gap:8px;height:40px;padding:0 8px 0 12px;cursor:pointer;color:var(--tmf-text);font:500 13px/16px var(--tmf-sans);user-select:none;-webkit-user-select:none}
 .tmf-fillall-title{flex:1 1 auto;white-space:nowrap}
 .tmf-fillall-chev{flex:0 0 auto;display:flex;color:var(--tmf-mute);transition:transform .2s var(--tmf-ease)}
 .tmf-fillall-grip{cursor:grab;display:flex;color:var(--tmf-mute);user-select:none;-webkit-user-select:none}
@@ -256,7 +255,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-fillall-bar--dock-right{border-right:0;border-radius:28px 0 0 28px}
 .tmf-fillall-bar--dock-left .tmf-fillall-bubble,.tmf-fillall-bar--dock-right .tmf-fillall-bubble{font-size:10px}
 .tmf-fillall-bar--run{border-color:var(--tmf-accent)}
-.tmf-fillall-body{display:flex;flex-direction:column;gap:4px;padding:8px;border-top:1px solid var(--tmf-line)}
+.tmf-fillall-body{display:flex;flex-direction:column;gap:4px;padding:8px;border-top:1px solid var(--tmf-line);min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.tmf-fillall-body>*{flex-shrink:0}
 .tmf-fillall-btn.torn-btn{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;height:36px;line-height:36px;margin-bottom:4px;text-align:center;border-radius:8px;font:500 13px/36px var(--tmf-sans);color:var(--tmf-deep);background:var(--tmf-text);transition:background-color .15s var(--tmf-ease),transform .15s var(--tmf-ease)}
 .tmf-fillall-btn.torn-btn:hover{background:#fff}
 .tmf-fillall-btn.torn-btn:active{transform:scale(.98)}
@@ -298,7 +298,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-fillall-bar--active{border-color:rgba(76,195,138,.5)}
 .tmf-viewport-border{display:none;position:fixed;inset:0;border:2px solid rgba(76,195,138,.6);pointer-events:none;z-index:999998}
 .tmf-viewport-border--active{display:block}
-.tmf-toast{position:fixed;pointer-events:none;bottom:160px;right:16px;max-width:304px;background:var(--tmf-bg2);color:var(--tmf-text);padding:12px 16px;border-radius:8px;border:1px solid var(--tmf-line);font:13px/20px var(--tmf-sans);box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:1000000;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .2s var(--tmf-ease),visibility .2s,transform .2s var(--tmf-ease)}
+.tmf-toast{position:fixed;pointer-events:none;top:8px;right:16px;max-width:min(480px,calc(100vw - 32px));box-sizing:border-box;background:var(--tmf-bg2);color:var(--tmf-text);padding:12px 16px;border-radius:8px;border:1px solid var(--tmf-line);font:13px/20px var(--tmf-sans);box-shadow:0 8px 24px rgba(0,0,0,.4);z-index:1000000;opacity:0;visibility:hidden;transform:translateY(8px);transition:opacity .2s var(--tmf-ease),visibility .2s,transform .2s var(--tmf-ease)}
 .tmf-toast--visible{opacity:1;visibility:visible;transform:none}
 `);
 
@@ -354,7 +354,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-modal-help summary{cursor:pointer;color:var(--tmf-dim);font-weight:500;font-size:13px}
 .tmf-modal-help code{background:var(--tmf-deep);padding:0 4px;border-radius:4px;color:var(--tmf-text);font-family:var(--tmf-mono)}
 .tmf-modal-help p{margin:8px 0}
-.tmf-modal-error{display:none;margin-top:12px;padding:8px 12px;border-radius:8px;background:rgba(229,72,77,.1);border:1px solid rgba(229,72,77,.4);color:#f4a3a5;font-size:12px;line-height:16px}
+.tmf-modal-error{margin:4px 0 8px;padding:8px 12px;border-radius:8px;background:rgba(229,72,77,.1);border:1px solid rgba(229,72,77,.4);color:#f4a3a5;font-size:12px;line-height:16px}
 .tmf-tabs{display:flex;gap:4px;margin:12px 0 8px;padding:4px;background:var(--tmf-deep);border:1px solid var(--tmf-line);border-radius:12px}
 .tmf-tab{flex:1;text-align:center;cursor:pointer;padding:6px 8px;border-radius:8px;font:500 13px/20px var(--tmf-sans);color:var(--tmf-mute);user-select:none;-webkit-user-select:none;transition:background-color .15s var(--tmf-ease),color .15s var(--tmf-ease)}
 .tmf-tab:hover{color:var(--tmf-text)}
@@ -409,6 +409,21 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.7.7",
+            date: "2026-12-28",
+            changes: [
+                'Fixed: tapping a price box on the bazaar Manage page no longer changes the price. With Dollar bazaar on, it could set a listing to $1. Use the Update button there instead.',
+                'Fixed: rounding no longer turns cheap items into $1 items. If the price would round to nothing, the exact price is kept. Dollar bazaar now always lists at exactly $1.',
+                'Fixed: <code>[bazaar]</code> prices now skip your own bazaar when Torn\'s page shows who you are, so you no longer undercut yourself.',
+                'Fixed: a price that loads slowly can no longer land on the wrong item, or replace a price you typed while waiting.',
+                'Fixed: pressing Fill and Clear quickly no longer leaves an amount without a price.',
+                'Fixed: Update all now waits for your press before items that load late, like every other item.',
+                'The panel now always fits your screen and scrolls when it is long. Drag it by its title.',
+                'Fill, Update and Clear are now solid buttons, so you can read them in light mode too.',
+                'Settings now shows what is wrong right under the field. Messages stay clear of the panel, and long ones stay up longer.'
+            ]
+        },
         {
             version: "1.7.6",
             date: "2026-12-27",
@@ -1482,17 +1497,31 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         return Date.now() - stampMs;
     }
 
+    // Your Torn player id as the page states it, or null when the page does not say.
+    function ownPlayerId(){
+        let id = NaN;
+        try {
+            id = Number(JSON.parse(document.getElementById('torn-user').value).id);
+        } catch (error) {
+            // Not on this page: the script tag below may carry it instead.
+        }
+        id = id || Number(document.querySelector('script[playerid]')?.getAttribute('playerid'));
+        return id > 0 ? id : null;
+    }
+
     // Normalise weav3r listings to the {price, amount} shape GetPrice and the prices popup speak.
     // The sponsored slot goes first — a paid placement must never set your price — then listings
     // far under the average (outliers, not competition) and ones the crawler has not re-confirmed
     // lately, unless dropping the stale ones would leave nothing at all. The result is sorted
     // cheapest-first, because [bazaar] and [bazaar:N] read positions and must not depend on the
     // order weav3r happens to send.
+    // Your own bazaar is not competition: undercutting it lowers your price on every update.
     function normaliseBazaarListings(data){
+        let ownId = ownPlayerId();
         let floor = data.bazaar_average == null ? 0 : data.bazaar_average * BAZAAR_SANITY_FLOOR_RATIO;
         let usable = (data.listings ?? []).filter(function(listing){
             let price = Number(listing.price);
-            return listing.sponsored !== 1 && isFinite(price) && price > 0 && price >= floor;
+            return listing.sponsored !== 1 && (ownId == null || Number(listing.player_id) !== ownId) && isFinite(price) && price > 0 && price >= floor;
         });
         let fresh = usable.filter(function(listing){
             return listingAgeMs(listing) <= WEAV3R_STALE_LISTING_MS;
@@ -1525,6 +1554,12 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         });
     }
 
+    // A hung Torn call would keep its row locked (see performFill). Old webviews lack
+    // AbortSignal.timeout and simply go without.
+    function tornTimeout(){
+        return AbortSignal.timeout?.(15 * 1000);
+    }
+
     function buildTornPriceUrl(source, itemId){
         return (source === SOURCE_MARKET_VALUE ? itemUrl : marketUrlV2)
             .replace("{itemId}", itemId)
@@ -1535,7 +1570,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         if (source === SOURCE_BAZAAR){
             return fetchBazaarData(formula, itemId);
         }
-        return fetch(buildTornPriceUrl(source, itemId)).then(response => response.json());
+        return fetch(buildTornPriceUrl(source, itemId), { signal: tornTimeout() }).then(response => response.json());
     }
 
     // Maps a Torn API error payload to the popup-friendly {price, amount:0, status} object,
@@ -1756,7 +1791,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     async function fetchPricingForItem(itemId, forManage){
         try {
             if (isBazaarPage && dollarBazaar && !forManage){
-                return { prices: [{ price: 1, amount: 1 }], formula: '[0]', category: null };
+                return { prices: { price: 1, amount: 1, exact: true }, formula: '[0]', category: null };
             }
             if (isBazaarPage){
                 // Bazaar rows use their own price setting and have no item-market categories.
@@ -1830,7 +1865,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         let price = Math.round(value);
         if (roundingStep > 0){
             let rounder = roundingDir === 'down' ? Math.floor : (roundingDir === 'up' ? Math.ceil : Math.round);
-            price = rounder(price / roundingStep) * roundingStep;
+            // A cheap item can round to 0; keep its exact price rather than listing it at $1.
+            price = rounder(price / roundingStep) * roundingStep || price;
         }
         return Math.max(1, price);
     }
@@ -1852,7 +1888,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         if (prices == null){
             return 'No prices loaded';
         }
-        if (prices.amount == 0){
+        // exact: Dollar bazaar's $1, which rounding up would turn into $10, $100 or $1,000.
+        if (prices.amount == 0 || prices.exact){
             return prices.price;
         }
         let base = getBasePrice(prices, formula);
@@ -2096,10 +2133,10 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Torn can redraw a row right after we write to it (for instance when its description opens),
     // wiping the amount we just set. Look again once things have settled and, if the amount or the
     // tick is gone, apply the quantity once more.
-    async function confirmQuantity(target, action, category, isAuto){
+    async function confirmQuantity(target, itemId, action, category, isAuto){
         await sleep(250);
         let row = findInfoRow(target);
-        if (row == null || !row.isConnected || row.classList.contains('tmf-bz-row')){
+        if (row == null || rowMoved(target, itemId) || row.classList.contains('tmf-bz-row')){
             return;
         }
         let inputs = rowAmountInputs(row);
@@ -2110,7 +2147,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             let checkbox = row.querySelector('[class^=checkboxWrapper___] > [class^=checkboxContainer___] [type=checkbox]');
             lost = checkbox != null && !checkbox.checked;
         }
-        if (lost){
+        // No price means the row was cleared meanwhile: an amount alone is Torn's "Missing price".
+        if (lost && rowSnapshot(findRowWrapper(target))?.hasPrice){
             await applyQuantity(target, action, category, isAuto);
         }
     }
@@ -2189,7 +2227,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         if (npcLoading == null){
             npcLoading = (async function(){
                 try {
-                    let data = await fetch(npcItemsUrl.replace("{apiKey}", apiKey)).then(response => response.json());
+                    let data = await fetch(npcItemsUrl.replace("{apiKey}", apiKey), { signal: tornTimeout() }).then(response => response.json());
                     if (data.error != null || data.items == null){
                         npcFailedAt = Date.now();
                         return;
@@ -2262,7 +2300,30 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         return { npc: npc, net: net, price: price };
     }
 
+    // True when Torn has removed the row or reused it for another item since the wait began.
+    function rowMoved(target, itemId){
+        let row = findRowWrapper(target);
+        let id = row != null ? getRowItemId(row) : -1;
+        return !target.isConnected || (id > 0 && id !== parseInt(itemId, 10));
+    }
+
+    // One fill or clear per row at a time: overlapping ones leave an amount without a price.
     async function performFill(target, itemId, showPopup){
+        if (target.dataset.tmfBusy != null){
+            if (showPopup){
+                showToast('Still working on this row.');
+            }
+            return 'busy';
+        }
+        target.dataset.tmfBusy = '1';
+        try {
+            return await fillRow(target, itemId, showPopup);
+        } finally {
+            delete target.dataset.tmfBusy;
+        }
+    }
+
+    async function fillRow(target, itemId, showPopup){
         // The price boxes: inside the button's own price group, or, when the button sits beside the
         // item name (bazaar Manage), the ones in its row.
         let priceGroup = target.closest('.input-money-group');
@@ -2297,6 +2358,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             return 'skipped';
         }
 
+        let priceBefore = priceInputs[0].value;
         let pricing = await fetchPricingForItem(itemId);
         let prices = pricing.prices;
         let status = getPricesStatus(prices);
@@ -2312,6 +2374,15 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             return status;
         }
 
+        if (rowMoved(target, itemId) || priceInputs[0].value !== priceBefore){
+            if (showPopup){
+                showToast('This row changed while its price was loading, so it was left alone.');
+            }
+            return 'error';
+        }
+        // Before the amount is written, so a formula that fails cannot leave an amount without a price.
+        let price = GetPrice(prices, pricing.formula);
+
         // Quantity/checkbox handling only exists on the Add Items page. Your Items (view
         // listings) rows carry a remove-amount input instead — touching it would be wrong,
         // and the missing containers used to throw and abort the Fill All loop.
@@ -2323,15 +2394,17 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 return 'skipped';
             }
             quantityApplied = true;
+            if (rowMoved(target, itemId)){
+                return 'error';
+            }
         }
 
-        let price = GetPrice(prices, pricing.formula);
         switchActionFlag(target);
         priceInputs.forEach(x => {x.value = price});
         priceInputs[0].dispatchEvent(new Event("input", {bubbles: true}));
         await checkNpcPrice(priceRow ?? target, itemId, price, !showPopup);
         if (quantityApplied){
-            await confirmQuantity(target, action, pricing.category, !showPopup);
+            await confirmQuantity(target, itemId, action, pricing.category, !showPopup);
         }
         if (getCurrentPage() == pages.AddItems){
             await recordListing(target, itemId, price, describeFill(prices, pricing.formula));
@@ -2617,7 +2690,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         saveFillAllState();
     }
 
-    // Whole-bar drag with click/drag disambiguation: a clean tap still triggers the button
+    // Drag by the title or the FMH button (the body scrolls instead), with click/drag disambiguation: a clean tap still triggers the button
     // it landed on (or expands a minimised bar), while a drag moves the bar and suppresses the
     // trailing click.
     function attachFillAllDrag(bar){
@@ -2626,7 +2699,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 
         let startTarget = null;
         function begin(clientX, clientY, target){
-            if (target != null && target.closest && target.closest('input:not([type=button]),select')) {
+            if (target != null && target.closest && target.closest('.tmf-fillall-body')) {
                 return;
             }
             startTarget = target || null;
@@ -2759,6 +2832,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             box.classList.toggle('tmf-quick--open');
             if (box.classList.contains('tmf-quick--open')) {
                 refreshQuickChanges();
+                box.scrollIntoView({ block: 'nearest' }); // the fields can open below the fold
             }
         });
         // A click inside the panel must not count as a click on the bar's header.
@@ -3159,6 +3233,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             });
             document.body.appendChild(bar);
             attachFillAllDrag(bar);
+            // Quick changes and page switches change the height: keep a moved panel on screen.
+            new ResizeObserver(function(){ applyFillAllState(bar); }).observe(body);
             applyFillAllState(bar);
         }
         if (document.querySelector(".tmf-viewport-border") == null) {
@@ -3237,11 +3313,16 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             }
         }
         toast.textContent = message;
+        // Above or below the panel, whichever has more room, so it never hides the buttons.
+        let panel = document.querySelector('.tmf-fillall-bar')?.getBoundingClientRect();
+        let below = panel != null && window.innerHeight - panel.bottom > panel.top;
+        toast.style.top = below ? 'auto' : '8px';
+        toast.style.bottom = below ? '8px' : 'auto';
         toast.classList.add('tmf-toast--visible');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function(){
             toast.classList.remove('tmf-toast--visible');
-        }, 4000);
+        }, Math.max(4000, message.length * 60)); // long summaries need time to read
     }
 
     function startAutoFill(){
@@ -3606,19 +3687,37 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         return button != null && button.getAttribute('data-action-flag') === 'clear';
     }
 
-    async function onBazaarPriceFocus(input, itemId, row){
-        if (input.dataset.tmfBazaar === 'busy' || input.dataset.tmfBazaar === 'done' || (row != null && rowIsFilled(row))){
+    // Add Items only: on Manage this would overwrite $1 listings, or fill $1 in Dollar bazaar mode.
+    // The item is read at tap time, because Torn can reuse the box for another item.
+    async function onBazaarPriceFocus(input){
+        let found = findItemRow(input);
+        if (getCurrentPage() !== pages.AddItems || found == null){
+            return;
+        }
+        let itemId = String(found.itemId);
+        let state = input.dataset.tmfBazaarItem === itemId ? input.dataset.tmfBazaar : '1';
+        if (state === 'busy' || state === 'done' || (state === 'typed' && input.value !== '') || rowIsFilled(found.row)){
             return;
         }
         input.dataset.tmfBazaar = 'busy';
-        let price = await bazaarPriceFor(itemId);
-        if (price != null){
-            setReactValue(input, price);
-            input.dataset.tmfBazaar = 'done';
-            checkNpcPrice(row, itemId, price, true);
-        } else {
-            input.dataset.tmfBazaar = '1'; // nothing was set, so the next click tries again
+        input.dataset.tmfBazaarItem = itemId;
+        let before = input.value;
+        let price = await bazaarPriceFor(found.itemId);
+        if (input.dataset.tmfBazaarItem !== itemId){
+            return; // the box now belongs to another item, which has been tapped since
         }
+        input.dataset.tmfBazaar = '1'; // unless a price is set below, the next click tries again
+        let button = found.row.querySelector('.fmh-button');
+        if (price == null || findItemRow(input)?.itemId !== found.itemId || button?.dataset.tmfBusy != null){
+            return;
+        }
+        if (input.value !== before){
+            input.dataset.tmfBazaar = 'typed'; // your own price wins
+            return;
+        }
+        setReactValue(input, price);
+        input.dataset.tmfBazaar = 'done';
+        checkNpcPrice(found.row, found.itemId, price, true);
     }
 
     // How many of the item the row shows ("x5"); a row with no count is a single item.
@@ -3699,7 +3798,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 return;
             }
             input.dataset.tmfBazaar = '1';
-            input.addEventListener('focus', function(){ onBazaarPriceFocus(input, found.itemId, found.row); });
+            input.addEventListener('focus', function(){ onBazaarPriceFocus(input); });
             // Torn's own tick box on the row: ticking it prices the row too, and unticking takes
             // back a price we set. The short delay lets Torn finish its own handling first.
             let tickBox = found.row.querySelector('input[type=checkbox]');
@@ -3708,7 +3807,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 tickBox.addEventListener('change', function(){
                     setTimeout(function(){
                         if (tickBox.checked){
-                            onBazaarPriceFocus(input, found.itemId, found.row);
+                            onBazaarPriceFocus(input);
                         } else if (input.dataset.tmfBazaar === 'done'){
                             setReactValue(input, '');
                             input.dataset.tmfBazaar = '1';
@@ -3852,6 +3951,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             }
         }
         let visible = inputs.find(function(x){ return x.type !== 'hidden'; }) ?? inputs[0];
+        let valueBefore = visible.value;
         let current = parseInt(String(visible.value).replace(/[^0-9]/g, ''), 10);
         if (current === 1){
             if (!quiet){
@@ -3867,6 +3967,12 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 showToast(prices != null && prices.price != null ? String(prices.price) : 'Could not price this item.');
             }
             return status;
+        }
+        if (!visible.isConnected || manageItemId(header) !== id || visible.value !== valueBefore){
+            if (!quiet){
+                showToast('This row changed while its price was loading, so it was left alone.');
+            }
+            return 'error';
         }
         let price = GetPrice(prices, pricing.formula);
         if (price === current){
@@ -4279,6 +4385,11 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                         break;
                     }
                     total += headers.length;
+                    // The first late item needs its own press, like every other item.
+                    if (!await awaitStep(setUpdateAllLabel, 'Next ' + manageProgressText)){
+                        completed = false;
+                        break;
+                    }
                 }
                 for (let i = 0; i < headers.length && !manageStopRequested; i++){
                     position++;
@@ -4861,7 +4972,6 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                     '<button type="button" class="tmf-modal-resetcat" title="Forget cached item categories. Use if Torn recategorised an item and a wrong discount is being applied.">Reset learned categories</button>' +
                     '<button type="button" class="tmf-modal-clearexcl" title="Un-exclude every item marked excluded, including ones not currently on screen.">Clear exclusions</button>' +
                 '</div>' +
-                '<div class="tmf-modal-error"></div>' +
                 '<div class="tmf-modal-actions">' +
                     '<button type="button" class="tmf-modal-cancel">Cancel</button>' +
                     '<button type="button" class="tmf-modal-save">Save</button>' +
@@ -5229,13 +5339,13 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     }
 
     function reportSettingsError(overlay, input, message){
-        let box = overlay.querySelector('.tmf-modal-error');
-        if (box != null){
-            box.textContent = message;
-            box.style.display = 'block';
-        }
+        let box = document.createElement('div');
+        box.className = 'tmf-modal-error';
+        box.textContent = message;
+        (input.closest('.tmf-modal-cat-row, .tmf-modal-key') ?? input).after(box);
         input.classList.add('tmf-modal-invalid');
         input.focus();
+        box.scrollIntoView({ block: 'center' });
         return false;
     }
 
@@ -5243,11 +5353,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         if (overlay == null){
             return;
         }
-        let box = overlay.querySelector('.tmf-modal-error');
-        if (box != null){
-            box.textContent = '';
-            box.style.display = 'none';
-        }
+        overlay.querySelector('.tmf-modal-error')?.remove();
         overlay.querySelectorAll('.tmf-modal-invalid').forEach(function(input){
             input.classList.remove('tmf-modal-invalid');
         });
