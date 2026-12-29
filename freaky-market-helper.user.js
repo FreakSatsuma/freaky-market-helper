@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.8
+// @version      1.7.9
 // @description  Fill your Torn Item Market and Bazaar listings. Every action is yours: one press, one item. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -73,7 +73,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.7.8";
+    const SCRIPT_VERSION = "1.7.9";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -245,15 +245,23 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-fillall-bar--dragging{cursor:grabbing;opacity:.92}
 .tmf-fillall-bar--dragging .tmf-fillall-grip{cursor:grabbing}
 .tmf-fillall-bubble{display:none}
-/* Collapsed: a round FMH button; against a side of the screen it becomes a half circle */
-.tmf-fillall-bar--min{width:52px;height:52px;border-radius:26px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+/* Collapsed: a coin with a ridged edge; against a side of the screen it becomes half a coin */
+.tmf-fillall-bar--min{width:56px;height:56px;border-radius:28px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4)}
 .tmf-fillall-bar--min .tmf-fillall-body,.tmf-fillall-bar--min .tmf-fillall-head>:not(.tmf-fillall-bubble){display:none!important}
 .tmf-fillall-bar--min .tmf-fillall-head{height:100%;padding:0;gap:0;justify-content:center}
-.tmf-fillall-bar--min .tmf-fillall-bubble{display:block;font:600 12px/16px var(--tmf-sans);color:var(--tmf-accent)}
+.tmf-fillall-bar--min .tmf-fillall-bubble{display:block;position:absolute;top:0;left:0;width:54px;height:54px}
+.tmf-fillall-bubble svg{display:block;fill:none}
+.tmf-coin-edge{stroke:var(--tmf-accent);stroke-width:3.5;stroke-dasharray:.33 .67;transform-origin:center;transition:transform .5s var(--tmf-ease)}
+.tmf-coin-rim{stroke:rgba(237,237,237,.16)}
+.tmf-fillall-bubble text{fill:var(--tmf-text);font:700 20px var(--tmf-sans);text-anchor:middle}
+.tmf-fillall-bar--min:hover .tmf-coin-edge,.tmf-fillall-bar--min:active .tmf-coin-edge,.tmf-fillall-bar--dragging .tmf-coin-edge{transform:rotate(60deg)}
+@media (prefers-reduced-motion:reduce){.tmf-coin-edge{transform:none!important}}
 .tmf-fillall-bar--dock-left,.tmf-fillall-bar--dock-right{width:30px;height:56px}
 .tmf-fillall-bar--dock-left{border-left:0;border-radius:0 28px 28px 0}
 .tmf-fillall-bar--dock-right{border-right:0;border-radius:28px 0 0 28px}
-.tmf-fillall-bar--dock-left .tmf-fillall-bubble,.tmf-fillall-bar--dock-right .tmf-fillall-bubble{font-size:10px}
+.tmf-fillall-bar--dock-left .tmf-fillall-bubble{left:auto;right:0}
+.tmf-fillall-bar--dock-left .tmf-fillall-bubble text{font-size:17px;transform:translateX(9px)}
+.tmf-fillall-bar--dock-right .tmf-fillall-bubble text{font-size:17px;transform:translateX(-9px)}
 .tmf-fillall-bar--run{border-color:var(--tmf-accent)}
 .tmf-fillall-body{display:flex;flex-direction:column;gap:4px;padding:8px;border-top:1px solid var(--tmf-line);min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 .tmf-fillall-body>*{flex-shrink:0}
@@ -267,6 +275,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-fillall-report .tmf-report-label,.tmf-fillall-cog .tmf-cog-label,.tmf-fillall-dollar .tmf-dollar-label{flex:1 1 auto}
 .tmf-fillall-dollar.tmf-fillall-dollar--on{background:rgba(224,166,62,.14);color:var(--tmf-warn)}
 .tmf-fillall-dollar.tmf-fillall-dollar--on .tmf-icon{color:var(--tmf-warn)}
+.tmf-fillall-report.tmf-step-stop,.tmf-fillall-bar--run .tmf-fillall-cog{display:none}
+.tmf-fillall-bar--run .tmf-fillall-report.tmf-step-stop{display:flex}
 .tmf-report-count:empty{display:none}
 .tmf-report-count{color:var(--tmf-mute);font:12px/16px var(--tmf-mono);font-variant-numeric:tabular-nums}
 .tmf-quick-toggle .tmf-quick-label{flex:1 1 auto}
@@ -409,6 +419,15 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.7.9",
+            date: "2026-12-28",
+            silent: true,
+            changes: [
+                'Removed the empty space in the panel. While a run is going, Stop now takes the place of Settings, so the buttons still never move while you tap Next.',
+                'The minimised FMH button is now a coin with a ridged edge that turns when you point at it. It opens, drags and docks to a side as before.'
+            ]
+        },
         {
             version: "1.7.8",
             date: "2026-12-28",
@@ -3185,7 +3204,6 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             stopRow.className = 'tmf-fillall-report tmf-step-stop';
             stopRow.title = 'Stop the current run';
             stopRow.innerHTML = svgIcon('x') + '<span class="tmf-report-label">Stop</span>';
-            stopRow.style.visibility = 'hidden';
             stopRow.addEventListener('click', function(event){
                 event.stopPropagation();
                 stopEverything();
@@ -3207,7 +3225,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                     dollar.classList.toggle('tmf-fillall-dollar--on', dollarBazaar);
                     showToast(dollarBazaar ? 'Dollar bazaar ON: fills list at $1.' : 'Dollar bazaar off: normal pricing.');
                 });
-                body.append(btn, selectAll, clearAll, checkRowsBtn, updateAll, report, cog, dollar, stopRow);
+                body.append(btn, selectAll, clearAll, checkRowsBtn, updateAll, report, cog, stopRow, dollar);
             } else {
                 body.append(btn, selectAll, clearAll, checkRowsBtn, report, cog, stopRow);
             }
@@ -3220,7 +3238,10 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             chev.innerHTML = svgIcon('chevron');
             const bubble = document.createElement('span');
             bubble.className = 'tmf-fillall-bubble';
-            bubble.textContent = 'FMH';
+            bubble.title = 'Freaky Market Helper';
+            bubble.innerHTML = '<svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true">' +
+                '<circle class="tmf-coin-edge" cx="27" cy="27" r="22.5" pathLength="24"/>' +
+                '<circle class="tmf-coin-rim" cx="27" cy="27" r="17.5"/><text x="27" y="34">F</text></svg>';
             head.append(grip, title, dot, chev, bubble);
             bar.append(head, body);
             report.addEventListener('click', function(event){
@@ -3527,13 +3548,10 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         return autoFillActive || selectAllRunning || manageUpdating;
     }
 
+    // Stop shows only during a run, in the place of Settings, so the buttons never move while you tap Next.
     function syncStopRow(){
         document.querySelectorAll('.tmf-fillall-bar').forEach(function(el){
             el.classList.toggle('tmf-fillall-bar--run', anyRunActive());
-        });
-        document.querySelectorAll('.tmf-step-stop').forEach(function(el){
-            // Always takes up its space, so the buttons never move while you tap Next.
-            el.style.visibility = anyRunActive() ? 'visible' : 'hidden';
         });
     }
 
