@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.9
+// @version      1.7.10
 // @description  Fill your Torn Item Market and Bazaar listings. Every action is yours: one press, one item. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -73,7 +73,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.7.9";
+    const SCRIPT_VERSION = "1.7.10";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -419,6 +419,13 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.7.10",
+            date: "2026-12-28",
+            changes: [
+                'Fixed: with several rows of the same item, such as weapons with different stats, Update all, Update favourites and Fill favourites only did the first one. Now every row gets its own press.'
+            ]
+        },
         {
             version: "1.7.9",
             date: "2026-12-28",
@@ -801,8 +808,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     let autoFillActive = false;
     let autoFillLoopRunning = false;
     let autoFillQueue = [];
-    let autoFillQueuedIds = new Set();
-    let autoFillDoneIds = new Set();
+    let autoFillDone = new WeakMap(); // row -> item id: several rows can hold the same item
     let autoFillRetries = new Map();
     let toastTimer = null;
     // Set once Torn's chat z-index is detected, so our floating UI sits just below the
@@ -3370,8 +3376,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         }
         autoFillActive = true;
         autoFillQueue = [];
-        autoFillQueuedIds = new Set();
-        autoFillDoneIds = new Set();
+        autoFillDone = new WeakMap();
         autoFillRetries = new Map();
         autoFillLabel = 'Working...';
         syncStopRow();
@@ -3386,7 +3391,6 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         releaseStep();
         syncStopRow();
         autoFillQueue = [];
-        autoFillQueuedIds.clear();
         updateAutoFillUI();
     }
 
@@ -3423,10 +3427,9 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             return;
         }
         let itemId = parseInt(wrapper.dataset.tmfItemId, 10);
-        if (!favourites.has(itemId) || excluded.has(itemId) || autoFillDoneIds.has(itemId) || autoFillQueuedIds.has(itemId)) {
+        if (!favourites.has(itemId) || excluded.has(itemId) || autoFillDone.get(wrapper) === itemId || autoFillQueue.includes(wrapper)) {
             return;
         }
-        autoFillQueuedIds.add(itemId);
         autoFillQueue.push(wrapper);
     }
 
@@ -3442,14 +3445,12 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                 if (!isRowShown(wrapper) || !favourites.has(itemId) || excluded.has(itemId)) {
                     // Row unmounted, hidden (another category tab was opened) or unfavourited
                     // meanwhile; the observer re-queues it if it shows up again.
-                    autoFillQueuedIds.delete(itemId);
                     continue;
                 }
+                autoFillDone.set(wrapper, itemId);
                 let fillBtn = wrapper.querySelector(".fmh-button");
                 if (fillBtn == null || fillBtn.getAttribute('data-action-flag') !== 'fill') {
                     // Already filled (button is in "clear" state) — count as done.
-                    autoFillQueuedIds.delete(itemId);
-                    autoFillDoneIds.add(itemId);
                     continue;
                 }
                 let status;
@@ -3478,8 +3479,6 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                     break;
                 }
                 markRow(wrapper, status === "ok" ? 'done' : (status === "skipped" ? 'skip' : 'fail'));
-                autoFillQueuedIds.delete(itemId);
-                autoFillDoneIds.add(itemId);
                 if (status !== "ok" && status !== "skipped") {
                     console.warn("[FreakyMarketHelper] Fill All skipped item " + itemId + " after error.");
                 }
@@ -4071,7 +4070,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         setUpdateAllLabel(total > 0 ? 'Working ' + manageProgressText : 'Working...');
     }
 
-    // Update all remembers which items it has already finished (ids only, kept 30 minutes), so a
+    // Update all remembers how many rows of each item it has already finished (kept 30 minutes), so a
     // run that is stopped, interrupted or reloaded carries on where it left off instead of
     // starting over. A run that gets all the way through forgets it again.
     const UPDATE_PROGRESS_KEY = "freaky-market-helper-update-progress";
@@ -4092,12 +4091,12 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             let saved = JSON.parse(localStorage.getItem(UPDATE_PROGRESS_KEY) ?? "null");
             if (saved != null && Array.isArray(saved.done) && Date.now() - Number(saved.t) < UPDATE_PROGRESS_TTL_MS
                 && saved.sig === updateSettingsSignature()){
-                return new Set(saved.done);
+                return new Map(saved.done); // throws on the plain ids saved before 1.7.10: those start over
             }
         } catch (error) {
             // Unreadable or blocked storage: start from the top.
         }
-        return new Set();
+        return new Map();
     }
 
     function saveUpdateProgress(done){
@@ -4388,10 +4387,21 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             };
             let headers = listHeaders();
             total = headers.length;
-            let alreadyDone = headers.filter(function(h){ return done.has(manageItemId(h)); }).length;
+            // Several rows can hold the same item: skip it only when an earlier run finished them all.
+            let showing = new Map();
+            headers.forEach(function(h){ let id = manageItemId(h); showing.set(id, (showing.get(id) ?? 0) + 1); });
+            let doneEarlier = new Set([...showing.keys()].filter(function(id){ return done.get(id) >= showing.get(id); }));
+            let finishedRows = new Map();
+            let rememberDone = function(id){
+                finishedRows.set(id, (finishedRows.get(id) ?? 0) + 1);
+                done.set(id, finishedRows.get(id));
+                saveUpdateProgress(done);
+            };
+            let alreadyDone = headers.filter(function(h){ return doneEarlier.has(manageItemId(h)); }).length;
             if (total > 0 && alreadyDone === total){
                 // Everything showing was done by an earlier run: start a fresh one.
-                done = new Set();
+                done = new Map();
+                doneEarlier.clear();
                 clearUpdateProgress();
                 alreadyDone = 0;
             }
@@ -4406,11 +4416,12 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             // Torn drew late, so nothing in the bazaar is left unchecked.
             for (let pass = 0; pass < 4 && completed && !manageStopRequested; pass++){
                 if (pass > 0){
-                    headers = listHeaders().filter(function(h){ return !visited.has(manageItemId(h)); });
+                    headers = listHeaders().filter(function(h){ return !visited.has(h); });
                     if (headers.length === 0){
                         break;
                     }
                     total += headers.length;
+                    doneEarlier.clear(); // late rows are new, even when their item was done before
                     // The first late item needs its own press, like every other item.
                     if (!await awaitStep(setUpdateAllLabel, 'Next ' + manageProgressText)){
                         completed = false;
@@ -4424,9 +4435,9 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                         continue;
                     }
                     let id = manageItemId(header);
-                    visited.add(id);
+                    visited.add(header);
                     setUpdateAllProgress(position, total);
-                    if (done.has(id)){
+                    if (doneEarlier.has(id)){
                         counts.resumed++;
                         markRow(header, 'done');
                         continue;
@@ -4446,8 +4457,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                         status = 'error';
                     }
                     if (status === 'closed'){
-                        closedTries.set(id, (closedTries.get(id) ?? 0) + 1);
-                        if (closedTries.get(id) === 1){
+                        closedTries.set(header, (closedTries.get(header) ?? 0) + 1);
+                        if (closedTries.get(header) === 1){
                             showToast('Open this item yourself (tap its bar), then press Next.');
                             markRow(header, 'wait');
                             let goOn = await awaitStep(setUpdateAllLabel, 'Next (open it) ' + manageProgressText);
@@ -4456,7 +4467,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                                 completed = false;
                                 break;
                             }
-                            visited.delete(id);
+                            visited.delete(header);
                             position--;
                             i--;
                             continue;
@@ -4487,7 +4498,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                             completed = false;
                             break;
                         }
-                        visited.delete(id);
+                        visited.delete(header);
                         position--;
                         i--;
                         continue;
@@ -4499,9 +4510,9 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                         showToast('Your API key was rejected. Check it in the settings.');
                         break;
                     }
-                    if (status === 'ok'){ counts.ok++; done.add(id); saveUpdateProgress(done); markRow(header, 'done'); }
-                    else if (status === 'same'){ counts.same++; done.add(id); saveUpdateProgress(done); markRow(header, 'done'); }
-                    else if (status === 'dollar'){ counts.dollar++; done.add(id); saveUpdateProgress(done); markRow(header, 'skip'); }
+                    if (status === 'ok'){ counts.ok++; rememberDone(id); markRow(header, 'done'); }
+                    else if (status === 'same'){ counts.same++; rememberDone(id); markRow(header, 'done'); }
+                    else if (status === 'dollar'){ counts.dollar++; rememberDone(id); markRow(header, 'skip'); }
                     else if (status === 'skipped'){ counts.skipped++; markRow(header, 'fail'); }
                     else { counts.failed++; markRow(header, 'fail'); }
                     if (!manageStopRequested && (i < headers.length - 1 || pass < 3)){
