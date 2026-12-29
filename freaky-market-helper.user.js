@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.7
+// @version      1.7.8
 // @description  Fill your Torn Item Market and Bazaar listings. Every action is yours: one press, one item. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -73,7 +73,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.7.7";
+    const SCRIPT_VERSION = "1.7.8";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -257,10 +257,10 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-fillall-bar--run{border-color:var(--tmf-accent)}
 .tmf-fillall-body{display:flex;flex-direction:column;gap:4px;padding:8px;border-top:1px solid var(--tmf-line);min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 .tmf-fillall-body>*{flex-shrink:0}
-.tmf-fillall-btn.torn-btn{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;height:36px;line-height:36px;margin-bottom:4px;text-align:center;border-radius:8px;font:500 13px/36px var(--tmf-sans);color:var(--tmf-deep);background:var(--tmf-text);transition:background-color .15s var(--tmf-ease),transform .15s var(--tmf-ease)}
-.tmf-fillall-btn.torn-btn:hover{background:#fff}
-.tmf-fillall-btn.torn-btn:active{transform:scale(.98)}
-.tmf-fillall-btn.torn-btn:focus-visible{outline:2px solid var(--tmf-accent);outline-offset:2px}
+.tmf-fillall-btn{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;height:36px;line-height:36px;margin-bottom:4px;text-align:center;border-radius:8px;font:500 13px/36px var(--tmf-sans);color:var(--tmf-deep)!important;background:var(--tmf-text);transition:background-color .15s var(--tmf-ease),transform .15s var(--tmf-ease)}
+.tmf-fillall-btn:hover{background:#fff}
+.tmf-fillall-btn:active{transform:scale(.98)}
+.tmf-fillall-btn:focus-visible{outline:2px solid var(--tmf-accent);outline-offset:2px}
 .tmf-fillall-cog,.tmf-fillall-report,.tmf-fillall-dollar,.tmf-quick-toggle{cursor:pointer;display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;border-radius:8px;background:transparent;color:var(--tmf-dim);font:400 13px/16px var(--tmf-sans);user-select:none;-webkit-user-select:none;transition:background-color .15s var(--tmf-ease),color .15s var(--tmf-ease)}
 .tmf-fillall-cog:hover,.tmf-fillall-report:hover,.tmf-fillall-dollar:hover,.tmf-quick-toggle:hover{background:var(--tmf-bg2);color:var(--tmf-text)}
 .tmf-fillall-cog .tmf-icon,.tmf-fillall-report .tmf-icon,.tmf-fillall-dollar .tmf-icon,.tmf-quick-toggle .tmf-icon{color:var(--tmf-mute)}
@@ -409,6 +409,14 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.7.8",
+            date: "2026-12-28",
+            silent: true,
+            changes: [
+                'Fixed: the text on the white Fill favourites / Update favourites button no longer disappears when you point at it.'
+            ]
+        },
         {
             version: "1.7.7",
             date: "2026-12-28",
@@ -3126,7 +3134,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             cog.title = 'Open Freaky Market Helper settings';
             const btn = document.createElement('input');
             btn.type = 'button';
-            btn.className = 'torn-btn tmf-fillall-btn';
+            btn.className = 'tmf-fillall-btn'; // not torn-btn: Torn's hover turns its text white on our white
             const dot = document.createElement('span');
             dot.className = 'tmf-autofill-dot';
             const report = document.createElement('span');
