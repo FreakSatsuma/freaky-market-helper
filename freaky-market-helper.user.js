@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.10
+// @version      1.7.11
 // @description  Fill your Torn Item Market and Bazaar listings. Every action is yours: one press, one item. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -73,7 +73,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.7.10";
+    const SCRIPT_VERSION = "1.7.11";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -419,6 +419,14 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.7.11",
+            date: "2026-12-29",
+            silent: true,
+            changes: [
+                'Select all and Fill favourites now skip weapons, armor and clothes you have equipped. The message at the end says how many were skipped.'
+            ]
+        },
         {
             version: "1.7.10",
             date: "2026-12-28",
@@ -2348,6 +2356,13 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             }
             return 'busy';
         }
+        let row = findRowWrapper(target);
+        if (row != null && target.getAttribute('data-action-flag') === 'fill' && isEquippedRow(row)){
+            if (showPopup){
+                showToast('This item is equipped. Take it off first to list it.');
+            }
+            return 'skipped';
+        }
         target.dataset.tmfBusy = '1';
         try {
             return await fillRow(target, itemId, showPopup);
@@ -3419,11 +3434,29 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         return el.closest('[hidden], [aria-hidden="true"]') == null;
     }
 
+    // Torn greys out an item you are wearing or wielding: it locks the tick box and shows "Equipped"
+    // where the boxes would be. Any one of those signs is enough.
+    function isEquippedRow(row){
+        if (currentPage !== pages.AddItems){
+            return false;
+        }
+        return row.closest('li.disabled, .tmf-bz-row.disabled') != null
+            || row.querySelector('input[type=checkbox]:disabled') != null
+            || Array.from(row.querySelectorAll('*')).some(function(el){
+                return el.childElementCount === 0 && el.textContent.trim().toLowerCase() === 'equipped' && isRowShown(el);
+            });
+    }
+
+    function equippedNote(rows){
+        let count = rows.filter(isEquippedRow).length;
+        return count > 0 ? count + ' equipped skipped' : '';
+    }
+
     function enqueueFavouriteRow(wrapper){
         if (!autoFillActive) {
             return;
         }
-        if (!isRowShown(wrapper)) {
+        if (!isRowShown(wrapper) || isEquippedRow(wrapper)) {
             return;
         }
         let itemId = parseInt(wrapper.dataset.tmfItemId, 10);
@@ -3442,7 +3475,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             while (autoFillActive && autoFillQueue.length > 0) {
                 let wrapper = autoFillQueue.shift();
                 let itemId = parseInt(wrapper.dataset.tmfItemId, 10);
-                if (!isRowShown(wrapper) || !favourites.has(itemId) || excluded.has(itemId)) {
+                if (!isRowShown(wrapper) || isEquippedRow(wrapper) || !favourites.has(itemId) || excluded.has(itemId)) {
                     // Row unmounted, hidden (another category tab was opened) or unfavourited
                     // meanwhile; the observer re-queues it if it shows up again.
                     continue;
@@ -3494,7 +3527,8 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         }
         if (autoFillActive && autoFillQueue.length === 0) {
             stopAutoFill();
-            showToast('Done. Press Fill favourites again for any rows that show later.');
+            let note = equippedNote(selectAllRows().filter(function(row){ return favourites.has(parseInt(row.dataset.tmfItemId, 10)); }));
+            showToast('Done' + (note !== '' ? ', ' + note : '') + '. Press Fill favourites again for any rows that show later.');
         }
     }
 
@@ -4263,10 +4297,11 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         }
         let flag = clearing ? 'clear' : 'fill';
         let todo = rows.filter(function(row){
-            return row.querySelector('.fmh-button').getAttribute('data-action-flag') === flag;
+            return row.querySelector('.fmh-button').getAttribute('data-action-flag') === flag && (clearing || !isEquippedRow(row));
         });
         if (todo.length === 0){
-            showToast(clearing ? 'Nothing to clear.' : 'Everything showing is already filled.');
+            let note = equippedNote(rows);
+            showToast(clearing ? 'Nothing to clear.' : (note !== '' ? 'Nothing left to fill, ' + note + '.' : 'Everything showing is already filled.'));
             return;
         }
         selectAllRunning = true;
@@ -4349,6 +4384,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         }
         let parts = [(clearing ? 'Cleared ' : 'Selected ') + counts.ok];
         if (counts.skipped > 0){ parts.push(counts.skipped + ' left out by your quantity setting'); }
+        if (!clearing && equippedNote(rows) !== ''){ parts.push(equippedNote(rows)); }
         if (counts.failed > 0){ parts.push(counts.failed + ' failed (press again to retry them)'); }
         showToast((finished ? '' : 'Paused. ') + parts.join(', ') + '.');
     }
