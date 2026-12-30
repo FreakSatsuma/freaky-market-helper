@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Freaky Market Helper
 // @namespace    https://www.torn.com/profiles.php?XID=4313844
-// @version      1.7.11
+// @version      1.8.0
 // @description  Fill your Torn Item Market and Bazaar listings. Every action is yours: one press, one item. Prices from the cheapest listing, average price, market value or live bazaars (weav3r.dev), with your own formulas and min/max ranges, quantity rules, favourites with Fill All, a session receipt and a dollar bazaar mode. Settings are kept separately for the Item Market and the Bazaar.
 // @author       FreakSatsuma [4313844]
 // @license      MIT License
@@ -73,7 +73,7 @@
     }
 
     // Keep in sync with @version above — it keys the "What's new" popup.
-    const SCRIPT_VERSION = "1.7.11";
+    const SCRIPT_VERSION = "1.8.0";
 
     const itemUrl = "https://api.torn.com/torn/{itemId}?selections=items&key={apiKey}&comment=MarketFiller";
     const marketUrlV2 = "https://api.torn.com/v2/market?id={itemId}&selections=itemMarket&key={apiKey}&comment=MarketFiller";
@@ -120,6 +120,11 @@
     // Fill All bar switches it; it is remembered between visits.
     const DOLLAR_BAZAAR_KEY = "freaky-market-helper-dollar-bazaar";
     let dollarBazaar = isBazaarPage && localStorage.getItem(DOLLAR_BAZAAR_KEY) === '1';
+    // Browsing a bazaar: one-column list, and the item pictures in it. Both on until turned off.
+    const SHOP_LIST_KEY = "freaky-market-helper-shop-list";
+    const SHOP_IMAGES_KEY = "freaky-market-helper-shop-images";
+    let shopListOn = localStorage.getItem(SHOP_LIST_KEY) !== '0';
+    let shopImagesOn = localStorage.getItem(SHOP_IMAGES_KEY) !== '0';
     let bazaarDeltaRaw = localStorage.getItem("freaky-market-helper-bazaar-delta") ?? '-5[bazaar]';
     let priceDeltaRaw = localStorage.getItem("freaky-market-helper-price-delta") ?? localStorage.getItem("silmaril-torn-bazaar-filler-price-delta") ?? '-1[0]';
     // How many units to list per item: "max" (all of them), "max-N" (keep N back), a fixed
@@ -173,6 +178,8 @@
         refresh: '<path d="M20 11a8 8 0 0 0-14.3-4M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4M20 20v-4h-4"/>',
         dollar: '<circle cx="12" cy="12" r="8.5"/><path d="M14.6 9.4c-.4-.9-1.3-1.4-2.6-1.4-1.5 0-2.6.8-2.6 2s1 1.6 2.6 2 2.6.8 2.6 2-1.1 2-2.6 2c-1.3 0-2.2-.5-2.6-1.4M12 6.5V8M12 16v1.5"/>',
         x: '<path d="M6 6l12 12M18 6L6 18"/>',
+        list: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+        image: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M4 17l5-4 3 2.5 4-4 4.5 4"/>',
         check: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>'
     };
     function svgIcon(name){
@@ -205,6 +212,51 @@
 .fmh-button[data-action-flag=clear] .fmh-btn:hover{background:#45454a}
 .fmh-button.tmf-npc .fmh-btn{background-color:#8a5a00!important}
 input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
+
+
+/* Bazaar browsing as a list. Torn's own elements stay in place and keep their behaviour; only
+   their layout changes. Each group of items keeps its height, so Torn's scrolling still adds up. */
+.fmh-shop-head{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;box-sizing:border-box;height:26px;padding:0 140px 0 8px;background:var(--tmf-bg2);color:var(--tmf-dim);font:500 12px/16px var(--tmf-sans)}
+.fmh-shop-head span{flex:0 0 130px;text-align:right}
+.fmh-shop-head span:first-child{flex:1 1 0;text-align:left}
+.fmh-shop-head span:last-child{flex-basis:88px}
+[data-fmh-group]{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;width:100%!important;height:auto!important;padding:0!important;margin:0!important}
+[data-fmh-item]{position:relative!important;float:none!important;box-sizing:border-box!important;display:flex!important;align-items:center!important;gap:10px;flex:0 0 var(--fmh-h)!important;height:var(--fmh-h)!important;min-height:0!important;width:100%!important;max-width:none!important;margin:0!important;padding:0 0 0 8px!important;border:0!important;border-bottom:1px solid rgba(128,128,128,.22)!important;overflow:hidden!important;font-size:12px}
+[data-fmh-item]:hover{background:rgba(128,128,128,.14)!important}
+[data-fmh-item][data-fmh-item=buy],[data-fmh-item][data-fmh-item=confirm]{background:rgba(76,195,138,.16)!important}
+[data-fmh-item] [data-fmh=flat]{display:contents!important}
+[data-fmh-item] [data-fmh=hide]{display:none!important}
+[data-fmh-item] [data-fmh=leaf],[data-fmh-item] [data-fmh-part]{position:static!important;float:none!important;transform:none!important;box-sizing:border-box!important;width:auto!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;white-space:nowrap!important;line-height:16px!important;flex:0 0 auto!important;order:5;opacity:1!important}
+[data-fmh-item]:not([data-fmh-item=confirm]) [data-fmh-part],[data-fmh-item] [data-fmh=leaf]{visibility:visible!important;pointer-events:auto!important}
+[data-fmh-item] [data-fmh-part=pic]{order:0;width:52px!important;height:calc(var(--fmh-h) - 5px)!important;object-fit:contain}
+[data-fmh-item=idle] [data-fmh=leaf]:not([class*=controlPanelButton]){order:2}
+[data-fmh-pictures=off] [data-fmh-part=pic]{display:none!important}
+[data-fmh-item] [data-fmh-part=name]{order:1;flex:1 1 0!important;overflow:hidden!important;text-overflow:ellipsis;text-align:left!important}
+[data-fmh-item] [data-fmh-part=price]{order:3;width:130px!important;text-align:right!important}
+[data-fmh-item] [data-fmh-part=amount]{order:4;width:88px!important;text-align:right!important}
+[data-fmh-item] [data-fmh-part=input]{order:6;width:64px!important;height:calc(var(--fmh-h) - 5px)!important;text-align:center!important}
+[data-fmh-item] [data-fmh-part=close]{order:7}
+[data-fmh-item] [data-fmh-part=act],[data-fmh-spot]::after{all:unset;box-sizing:border-box!important;order:9;flex:0 0 96px!important;width:96px!important;height:100%!important;display:flex!important;align-items:center;justify-content:center;cursor:pointer;font:500 12px/16px var(--tmf-sans)!important;color:#fff!important;background:#237a52!important}
+[data-fmh-spot]::after{content:"Buy"}
+[data-fmh-item] [data-fmh-part=act]{margin-left:auto!important}
+[data-fmh-item] [data-fmh-part=act]>*{display:none!important}
+[data-fmh-item] [data-fmh-part=act]{font-size:0!important}
+[data-fmh-item] [data-fmh-part=act]::after{content:attr(data-fmh-label);font:500 12px/16px var(--tmf-sans)}
+[data-fmh-item] [data-fmh-part=act]:hover{background:#1c6041!important}
+[data-fmh-item] [data-fmh-part=act]:focus-visible{outline:2px solid var(--tmf-accent)!important;outline-offset:-2px}
+[data-fmh-item] [data-fmh-part=act]:disabled{opacity:.5!important;cursor:default}
+/* Yes spends the money: another colour, and it appears a moment late so a double-click on Buy cannot press it */
+[data-fmh-item=confirm] [data-fmh-part=act]{background:#a35f00!important;visibility:visible;pointer-events:auto;animation:fmh-arm .35s}
+[data-fmh-item=confirm] [data-fmh-part=act]:hover{background:#854d00!important}
+[data-fmh-item=done] [data-fmh-part=act]{background:#55555b!important}
+@keyframes fmh-arm{0%,99%{visibility:hidden;pointer-events:none}}
+[data-fmh-item][data-fmh-item=other]{overflow:visible!important;z-index:5;padding:0!important}
+[data-fmh-item=other]>*{min-height:78px!important;flex:1 1 auto;align-self:flex-start;background-color:#444;color:#ddd}
+[data-fmh-item=confirm] [data-fmh=flat],[data-fmh-item=done] [data-fmh=flat]{font-size:0!important}
+[data-fmh-item] [data-fmh-part=no],[data-fmh-item] [data-fmh-part=close]{font-size:12px!important;padding:0 6px!important;cursor:pointer}
+[data-fmh-item] [data-fmh=leaf][class*=controlPanelButton]{width:24px!important;height:20px!important}
+[data-fmh-msg]::before{content:attr(data-fmh-msg);order:1;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-fmh-item=done]::before{color:#5fae2e;font-weight:700}
 
 /* Favourite star */
 .tmf-fav{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;color:var(--tmf-mute);align-self:center;user-select:none;-webkit-user-select:none;transition:color .15s var(--tmf-ease)}
@@ -275,6 +327,9 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
 .tmf-fillall-report .tmf-report-label,.tmf-fillall-cog .tmf-cog-label,.tmf-fillall-dollar .tmf-dollar-label{flex:1 1 auto}
 .tmf-fillall-dollar.tmf-fillall-dollar--on{background:rgba(224,166,62,.14);color:var(--tmf-warn)}
 .tmf-fillall-dollar.tmf-fillall-dollar--on .tmf-icon{color:var(--tmf-warn)}
+.tmf-shop-state{color:var(--tmf-mute);font-size:12px}
+.tmf-shop-toggle[aria-checked=true] .tmf-shop-state{color:var(--tmf-accent)}
+.tmf-shop-toggle:focus-visible{outline:2px solid var(--tmf-accent);outline-offset:-2px}
 .tmf-fillall-report.tmf-step-stop,.tmf-fillall-bar--run .tmf-fillall-cog{display:none}
 .tmf-fillall-bar--run .tmf-fillall-report.tmf-step-stop{display:flex}
 .tmf-report-count:empty{display:none}
@@ -419,6 +474,16 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     // Write every line for a player, not a developer: one short sentence, plain words,
     // what changed for them rather than what changed in the code.
     const CHANGELOG = [
+        {
+            version: "1.8.0",
+            date: "2026-12-30",
+            changes: [
+                'New: other players\' bazaars now show as one list, top to bottom. Turn it off with List view on the panel.',
+                'New: hide or show the item pictures in that list with Item pictures on the panel.',
+                'New: the Item, Price and Stock headings stay in view while you scroll the list.',
+                'New: Buy, Yes and Done sit in the same spot on the row, so you can finish a purchase without moving your mouse.'
+            ]
+        },
         {
             version: "1.7.11",
             date: "2026-12-29",
@@ -855,6 +920,7 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         scanScheduled = false;
         currentPage = getCurrentPage();
         syncPanelForPage();
+        layoutShop();
         if (currentPage == pages.Other) {
             return;
         }
@@ -892,6 +958,12 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
     scheduleScan();
     if (isBazaarPage) {
         initBazaarAutoPrice();
+        // Some of Torn's buying steps only swap a class, which the row observer does not watch.
+        new MutationObserver(function(){
+            if (isBrowsingBazaar()){
+                scheduleScan();
+            }
+        }).observe(observerTarget, { attributes: true, attributeFilter: ['class'], characterData: true, subtree: true });
     }
 
     // Tell the user what an update changed, the first time they land on the market after it.
@@ -3246,7 +3318,14 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
                     dollar.classList.toggle('tmf-fillall-dollar--on', dollarBazaar);
                     showToast(dollarBazaar ? 'Dollar bazaar ON: fills list at $1.' : 'Dollar bazaar off: normal pricing.');
                 });
-                body.append(btn, selectAll, clearAll, checkRowsBtn, updateAll, report, cog, stopRow, dollar);
+                const listToggle = buildShopToggle('list', 'List view', 'Show this bazaar as one list, top to bottom',
+                    function(){ return shopListOn; },
+                    function(on){ shopListOn = on; localStorage.setItem(SHOP_LIST_KEY, on ? '1' : '0'); });
+                const picToggle = buildShopToggle('image', 'Item pictures', 'Show or hide the item pictures in the list',
+                    function(){ return shopImagesOn; },
+                    function(on){ shopImagesOn = on; localStorage.setItem(SHOP_IMAGES_KEY, on ? '1' : '0'); });
+                picToggle.classList.add('tmf-shop-pictures');
+                body.append(btn, listToggle, picToggle, selectAll, clearAll, checkRowsBtn, updateAll, report, cog, stopRow, dollar);
             } else {
                 body.append(btn, selectAll, clearAll, checkRowsBtn, report, cog, stopRow);
             }
@@ -3897,6 +3976,276 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
             }
         }).observe(root, { childList: true, subtree: true });
         scan();
+    }
+
+    // ---- Browsing a bazaar as a list ---------------------------------------------------------
+    // Torn draws a bazaar as groups (rows) of up to three items, and only the groups on screen
+    // exist. Stacking each group's items inside the group's own height gives one column without
+    // upsetting that. Nothing is replaced and nothing is clicked: every button is still Torn's own,
+    // moved so Buy, Yes and Done land in the same spot. Parts are marked with data attributes,
+    // because Torn rewrites class names.
+    const SHOP_MIN_ROW_PX = 22;
+    const SHOP_MAX_ROW_PX = 40;
+
+    function isBrowsingBazaar(){
+        return isBazaarPage && getCurrentPage() === pages.Other;
+    }
+
+    function buildShopToggle(icon, label, title, isOn, setOn){
+        const toggle = document.createElement('span');
+        toggle.className = 'tmf-fillall-report tmf-shop-toggle';
+        toggle.title = title;
+        toggle.setAttribute('role', 'switch');
+        toggle.tabIndex = 0;
+        toggle.innerHTML = svgIcon(icon) + '<span class="tmf-report-label">' + label + '</span><span class="tmf-shop-state"></span>';
+        const show = function(){
+            toggle.setAttribute('aria-checked', String(isOn()));
+            toggle.querySelector('.tmf-shop-state').textContent = isOn() ? 'On' : 'Off';
+        };
+        const flip = function(event){
+            event.preventDefault();
+            event.stopPropagation();
+            try {
+                setOn(!isOn());
+            } catch (error) {
+                // Blocked storage: the choice still holds until the page reloads.
+            }
+            show();
+            syncPanelForPage();
+            layoutShop();
+        };
+        toggle.addEventListener('click', flip);
+        toggle.addEventListener('keydown', function(event){
+            if (event.key === 'Enter' || event.key === ' '){
+                flip(event);
+            }
+        });
+        show();
+        return toggle;
+    }
+
+    // Writes only on a change, so a re-scan never restarts the Yes button's short delay.
+    function setMark(el, name, value){
+        if (value == null){
+            if (el.hasAttribute(name)){
+                el.removeAttribute(name);
+            }
+        } else if (el.getAttribute(name) !== value){
+            el.setAttribute(name, value);
+        }
+    }
+
+    const SHOP_MARKS = ['data-fmh', 'data-fmh-part', 'data-fmh-label', 'data-fmh-spot'];
+
+    function clearShopItem(item){
+        setMark(item, 'data-fmh-item', null);
+        setMark(item, 'data-fmh-msg', null);
+        item.querySelectorAll('[data-fmh],[data-fmh-part],[data-fmh-spot]').forEach(function(el){
+            SHOP_MARKS.forEach(function(name){ setMark(el, name, null); });
+        });
+    }
+
+    // Column headings, kept in view while the list scrolls. They sit just before Torn's list, never in it.
+    function placeShopHead(group){
+        let list = group.closest('[class*=itemsContainner]');
+        if (list == null || list.previousElementSibling?.classList.contains('fmh-shop-head')){
+            return;
+        }
+        document.querySelectorAll('.fmh-shop-head').forEach(function(old){ old.remove(); });
+        let head = document.createElement('div');
+        head.className = 'fmh-shop-head';
+        head.innerHTML = '<span>Item</span><span>Price</span><span>Stock</span>';
+        list.before(head);
+    }
+
+    function clearShopLayout(){
+        document.querySelectorAll('.fmh-shop-head').forEach(function(head){ head.remove(); });
+        document.querySelectorAll('[data-fmh-item]').forEach(clearShopItem);
+        document.querySelectorAll('[data-fmh-group]').forEach(function(group){
+            group.removeAttribute('data-fmh-group');
+            group.style.removeProperty('--fmh-h');
+        });
+    }
+
+    function layoutShop(){
+        if (!isBazaarPage){
+            return;
+        }
+        let groups = isBrowsingBazaar() && shopListOn
+            ? Array.from(document.querySelectorAll('[class*=row___] [class*=rowItems___]')) : [];
+        let columns = Math.max(0, ...groups.map(function(group){ return group.children.length; }));
+        // The smallest group: one with an item's info open underneath is taller than the rest.
+        let rowHeight = Math.min(...groups.map(function(group){ return group.closest('[class*=row___]').offsetHeight; }).filter(Boolean));
+        let height = Math.min(Math.floor(rowHeight / columns), SHOP_MAX_ROW_PX);
+        // Phones already get one column; with no room to stack, Torn's own layout is the better one.
+        let single = columns === 1 && groups.length > 1;
+        if (columns === 0 || single || !(height >= SHOP_MIN_ROW_PX)){
+            clearShopLayout();
+            return;
+        }
+        setMark(document.documentElement, 'data-fmh-pictures', shopImagesOn ? 'on' : 'off');
+        placeShopHead(groups[0]);
+        groups.forEach(function(group){
+            setMark(group, 'data-fmh-group', '1');
+            if (group.style.getPropertyValue('--fmh-h') !== height + 'px'){
+                group.style.setProperty('--fmh-h', height + 'px');
+            }
+            Array.from(group.children).forEach(layoutShopItem);
+        });
+    }
+
+    function shopLabel(el){
+        return (el.textContent || el.value || '').replace(/\s+/g, ' ').trim();
+    }
+
+    // Which step of buying an item is at, and the Torn button that moves it on. A step this does
+    // not recognise returns null and is left as Torn draws it.
+    function readShopStep(item){
+        let controls = Array.from(item.querySelectorAll('button,a,[role=button],input[type=submit],input[type=button]'));
+        // Yes and No may not be real buttons, so any element holding just that word counts.
+        let word = function(text){
+            return Array.from(item.querySelectorAll('*')).filter(function(el){
+                return el.children.length === 0 && shopLabel(el).toLowerCase() === text;
+            }).map(function(el){ return controls.find(function(c){ return c.contains(el); }) ?? el; })[0];
+        };
+        let close = controls.find(function(el){
+            return /close/i.test(String(el.getAttribute('class')) + ' ' + (el.getAttribute('aria-label') ?? '')) || /^[x×✕]$/i.test(shopLabel(el));
+        });
+        let yes = word('yes');
+        if (yes != null){
+            return { name: 'confirm', act: yes, label: 'Yes', no: word('no'), close: close };
+        }
+        let input = item.querySelector('[class*=buyAmountInput]');
+        if (input != null){
+            let buy = item.querySelector('button[class*=buy_]') ?? word('buy');
+            return buy != null ? { name: 'buy', act: buy, label: 'Buy', input: input, close: close } : null;
+        }
+        if (/you bought/i.test(item.textContent)){
+            return close != null ? { name: 'done', act: close, label: 'Done' } : null;
+        }
+        if (item.querySelector('[class*=itemDescription__]') == null || item.querySelector('[class*=price__]') == null){
+            return null;
+        }
+        let panel = Array.from(item.querySelectorAll('[class*=controlPanelButton]'));
+        let cart = panel.find(function(el){ return /buy/i.test(el.getAttribute('aria-label') ?? ''); }) ?? (panel.length > 1 ? panel[panel.length - 1] : null);
+        return { name: 'idle', act: cart, label: 'Buy' };
+    }
+
+    function layoutShopItem(item){
+        let step = readShopStep(item);
+        if (step == null){
+            // Torn's own drawing, on top and at its full height, so nothing on it is cut off. With no
+            // text (the loading dots) it just keeps its place.
+            clearShopItem(item);
+            setMark(item, 'data-fmh-item', shopLabel(item) === '' ? 'wait' : 'other');
+            return;
+        }
+        let marks = new Map();
+        let mark = function(el, name, value){
+            if (el != null){
+                marks.set(el, Object.assign(marks.get(el) ?? {}, { [name]: value }));
+            }
+        };
+        let part = function(el, name){ mark(el, 'data-fmh-part', name); };
+        let msg = null;
+        part(step.act, 'act');
+        mark(step.act, 'data-fmh-label', step.label);
+        part(step.no, 'no');
+        part(step.close, 'close');
+        part(step.input, 'input');
+
+        // While a purchase is open, the normal row can still be sitting underneath it.
+        if (step.name !== 'idle'){
+            for (let el = step.act; el !== item; el = el.parentElement){
+                Array.from(el.parentElement.children).forEach(function(other){
+                    if (other !== el && (other.matches('[class*=controlPanelButton]') || other.querySelector('[class*=controlPanelButton]') != null)){
+                        mark(other, 'data-fmh', 'hide');
+                    }
+                });
+            }
+        }
+        let hidden = function(el){
+            for (let at = el; at != null && at !== item; at = at.parentElement){
+                if (marks.get(at)?.['data-fmh'] === 'hide'){
+                    return true;
+                }
+            }
+            return false;
+        };
+        let first = function(selector){
+            return Array.from(item.querySelectorAll(selector)).find(function(el){ return !marks.has(el) && !hidden(el); });
+        };
+        if (step.name === 'idle' || step.name === 'buy'){
+            part(first('img'), 'pic');
+            part(first('p[class*=name__],[class*=name__]'), 'name');
+            part(first('p[class*=price__],[class*=price__]'), 'price');
+            part(first('p[class*=amount__],[class*=amount__]'), 'amount');
+        }
+        // Flatten the wrappers so every remaining piece lines up on the row.
+        let flatten = function(el){
+            let own = marks.get(el);
+            if (own != null){
+                return;
+            }
+            let holdsPart = Array.from(marks.keys()).some(function(other){ return el.contains(other); });
+            let ownText = Array.from(el.childNodes).some(function(node){ return node.nodeType === 3 && node.nodeValue.trim() !== ''; });
+            if (!holdsPart && (ownText || el.children.length === 0 || el.matches('button,a,input,svg,img'))){
+                mark(el, 'data-fmh', 'leaf');
+                return;
+            }
+            mark(el, 'data-fmh', 'flat');
+            Array.from(el.children).forEach(flatten);
+        };
+        if (step.name === 'confirm' || step.name === 'done'){
+            // Torn's sentence comes in pieces and line breaks: show it as one line, word for word.
+            let words = [];
+            let walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+            while (walker.nextNode()){
+                let el = walker.currentNode.parentElement;
+                let inControl = [step.act, step.no, step.close].some(function(c){ return c != null && c.contains(el); });
+                if (!inControl && !hidden(el)){
+                    words.push(walker.currentNode.nodeValue);
+                }
+            }
+            msg = words.join(' ').replace(/\s+/g, ' ').trim();
+            let keep = [step.act, step.no, step.close].filter(Boolean);
+            let trim = function(el){
+                if (marks.has(el)){
+                    return;
+                }
+                if (keep.some(function(c){ return el.contains(c); })){
+                    mark(el, 'data-fmh', 'flat');
+                    Array.from(el.children).forEach(trim);
+                } else {
+                    mark(el, 'data-fmh', 'hide');
+                }
+            };
+            Array.from(item.children).forEach(trim);
+        } else {
+            Array.from(item.children).forEach(flatten);
+        }
+        // Torn may only add the cart button on hover: hold its place, so hovering there brings it up.
+        if (step.name === 'idle' && step.act == null && /[?&]userId=/i.test(window.location.href)){
+            let pic = item.querySelector('img');
+            let holder = pic != null ? pic.parentElement : null;
+            while (holder != null && holder !== item && marks.get(holder)?.['data-fmh'] === 'flat' && holder.parentElement !== item
+                && !holder.parentElement.matches('[class*=itemDescription__]')){
+                holder = holder.parentElement;
+            }
+            if (holder != null && holder !== item){
+                mark(holder, 'data-fmh-spot', '1');
+            }
+        }
+        item.querySelectorAll('[data-fmh],[data-fmh-part],[data-fmh-spot]').forEach(function(el){
+            if (!marks.has(el)){
+                SHOP_MARKS.forEach(function(name){ setMark(el, name, null); });
+            }
+        });
+        marks.forEach(function(wanted, el){
+            SHOP_MARKS.forEach(function(name){ setMark(el, name, wanted[name] ?? null); });
+        });
+        setMark(item, 'data-fmh-msg', msg);
+        setMark(item, 'data-fmh-item', step.name);
     }
 
     // ---- Bazaar Manage ---------------------------------------------------------------------
@@ -4601,6 +4950,10 @@ input.tmf-npc{outline:2px solid var(--tmf-warn)!important;outline-offset:-2px}
         setShown('.tmf-update-all', manage);
         setShown('.tmf-fillall-report:not(.tmf-update-all):not(.tmf-step-stop)', page === pages.AddItems);   // includes Check rows
         setShown('.tmf-fillall-dollar', page === pages.AddItems);
+        let browsing = isBrowsingBazaar();
+        setShown('.tmf-shop-toggle', browsing);
+        setShown('.tmf-shop-pictures', browsing && shopListOn);
+        setShown('.tmf-fillall-btn, .tmf-quick-toggle', !browsing);   // nothing to fill in someone's bazaar
         updateAutoFillUI();
         refreshSelectAllLabel();
         syncStopRow();
